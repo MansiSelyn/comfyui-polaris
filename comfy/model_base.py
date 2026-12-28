@@ -2118,6 +2118,10 @@ class Hunyuan3Dv2_1(BaseModel):
 class MiniMaxH3(BaseModel):
     def __init__(self, model_config, model_type=ModelType.FLOW_AV, device=None):
         super().__init__(model_config, model_type, device=device, unet_model=comfy.ldm.minimax.model.MiniMaxH3Model)
+        self.memory_usage_factor_conds = ("c_crossattn",)
+
+    def memory_required(self, input_shape, cond_shapes={}):
+        return max(super().memory_required(input_shape, cond_shapes), 4 * 1024 * 1024 * 1024)
 
     def audio_scale(self):
         """Scale the sampler carries the audio stream at, 1.0 when not sampling the packed latent."""

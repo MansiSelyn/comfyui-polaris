@@ -30,6 +30,7 @@ VISION_START = 151652
 VISION_END = 151653
 QWEN_IMAGE_MEAN = [0.5, 0.5, 0.5]
 QWEN_IMAGE_STD = [0.5, 0.5, 0.5]
+MINIMAX_EXTRA_SPECIAL_TOKENS = ["<d>", "</d>", "<|cutoff|>", "<|lyrics_start|>", "<|lyrics_end|>", "<|caption_start|>", "<|caption_end|>"]
 
 
 def process_video_block(frames, patch_size=16, temporal_patch_size=2, merge_size=2,
@@ -126,6 +127,12 @@ class MiniMaxH3Tokenizer(comfy.sd1_clip.SD1Tokenizer):
     def __init__(self, embedding_directory=None, tokenizer_data={}):
         tokenizer = lambda *a, **kw: Qwen3VLSDTokenizer(*a, **kw, embedding_size=5120, embedding_key="qwen3vl_32b")
         super().__init__(embedding_directory=embedding_directory, tokenizer_data=tokenizer_data, name="qwen3vl_32b", tokenizer=tokenizer)
+        tok = self.qwen3vl_32b.tokenizer
+        vocab = tok.get_vocab()
+        special = set(getattr(tok, "additional_special_tokens", []) or [])
+        extra = [t for t in MINIMAX_EXTRA_SPECIAL_TOKENS if t in vocab and t not in special]
+        if len(extra) > 0:
+            tok.add_special_tokens({"additional_special_tokens": extra}, replace_additional_special_tokens=False)
 
     def _text_ids(self, text):
         tok = self.qwen3vl_32b.tokenizer
