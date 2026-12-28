@@ -132,35 +132,62 @@ if not exist "%ZL_ZIP%" (
     )
 )
 
-rem ---- gfx803 rocBLAS pack (from advanced-lvl-up releases) ----
-if defined HIP_PATH (
-    if not exist "%ALUP_7Z%" (
-        curl.exe --ssl-no-revoke -sL -o "%ALUP_7Z%" "https://github.com/advanced-lvl-up/Rx470-Vega10-Rx580-gfx803-gfx900-fix-AMD-GPU/releases/download/v1.0.0/rocm.gfx800-gfx900-for.hip.sdk.5.7.1-and-6.2.4.7z" >nul 2>nul
-    )
-    if not exist "%SZR%" (
-        curl.exe --ssl-no-revoke -sL -o "%SZR%" "https://www.7-zip.org/a/7zr.exe" >nul 2>nul
-    )
-    if not exist "%ALUP_7Z%" (
-        echo     WARNING: gfx803 rocBLAS pack download failed - NOT deployed.
-    ) else if not exist "%SZR%" (
-        echo     WARNING: 7zr.exe download failed - gfx803 rocBLAS pack NOT deployed.
+rem ---- ROCm/HIP runtime (local, project-only; no AMD installer) ----
+set "HIP_LOCAL=%ROOT%hip"
+if not exist "%HIP_LOCAL%\bin" mkdir "%HIP_LOCAL%\bin"
+
+rem base HIP DLLs from AMD package (download, extract, delete exe)
+set "AMD_HIP_EXE_URL=https://download.amd.com/developer/eula/rocm-hub/AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe"
+if not exist "%HIP_LOCAL%\bin\amdhip64.dll" (
+    if not defined AMD_HIP_EXE_URL (
+        echo     WARNING: AMD_HIP_EXE_URL not set - cannot download AMD HIP package.
     ) else (
-        if not exist "%DL%\rocm-alup\rocblas.dll" (
-            "%SZR%" x "%ALUP_7Z%" "-o%DL%\rocm-alup" -y >nul 2>nul
-        )
-        if exist "%DL%\rocm-alup\rocblas.dll" (
-            if not exist "%HIP_PATH%\bin" mkdir "%HIP_PATH%\bin"
-            copy /y "%DL%\rocm-alup\rocblas.dll" "%HIP_PATH%\bin\rocblas.dll" >nul
-            if not exist "%HIP_PATH%\bin\library" mkdir "%HIP_PATH%\bin\library"
-            xcopy /e /y /q "%DL%\rocm-alup\library" "%HIP_PATH%\bin\library\" >nul
-            echo     gfx803 rocBLAS pack deployed to %HIP_PATH%\bin
+        echo     Downloading AMD HIP package...
+        curl.exe --ssl-no-revoke -L -o "%DL%\AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe" "%AMD_HIP_EXE_URL%" >nul 2>nul
+        if exist "%DL%\AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe" (
+            echo     Extracting AMD HIP package...
+            if exist "%ProgramFiles%\7-Zip\7z.exe" "%ProgramFiles%\7-Zip\7z.exe" x "%DL%\AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe" "-o%DL%\amd-extracted" -y >nul 2>nul
+            if not exist "%DL%\amd-extracted\Packages" if exist "%ProgramFiles(x86)%\7-Zip\7z.exe" "%ProgramFiles(x86)%\7-Zip\7z.exe" x "%DL%\AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe" "-o%DL%\amd-extracted" -y >nul 2>nul
+            if not exist "%DL%\amd-extracted\Packages" if exist "%SZR%" "%SZR%" x "%DL%\AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe" "-o%DL%\amd-extracted" -y >nul 2>nul
+            if exist "%DL%\amd-extracted\Packages\Drivers\Display\WT6A_INF\AMDOCL\amdhip64.dll" (
+                for %%F in ("%DL%\amd-extracted\Packages\Drivers\Display\WT6A_INF\AMDOCL\amdhip64*.dll") do copy /y "%%~fF" "%HIP_LOCAL%\bin\%%~nxF" >nul
+                for %%F in ("%DL%\amd-extracted\Packages\Drivers\Display\WT6A_INF\AMDOCL\amd_comgr*.dll") do copy /y "%%~fF" "%HIP_LOCAL%\bin\%%~nxF" >nul
+                echo     HIP runtime DLLs deployed to %HIP_LOCAL%\bin (project-only)
+            ) else (
+                echo     WARNING: AMD HIP package extract failed or layout changed.
+            )
+            del /f /q "%DL%\AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe" >nul 2>nul
+            echo     Deleted AMD package exe.
         ) else (
-            echo     WARNING: gfx803 rocBLAS pack extract failed - NOT deployed.
+            echo     WARNING: AMD HIP package download failed.
         )
     )
+)
+
+rem ---- gfx803 rocBLAS pack (from advanced-lvl-up releases) ----
+if not exist "%ALUP_7Z%" (
+    curl.exe --ssl-no-revoke -sL -o "%ALUP_7Z%" "https://github.com/advanced-lvl-up/Rx470-Vega10-Rx580-gfx803-gfx900-fix-AMD-GPU/releases/download/v1.0.0/rocm.gfx800-gfx900-for.hip.sdk.5.7.1-and-6.2.4.7z" >nul 2>nul
+)
+if not exist "%SZR%" (
+    curl.exe --ssl-no-revoke -sL -o "%SZR%" "https://www.7-zip.org/a/7zr.exe" >nul 2>nul
+)
+if not exist "%ALUP_7Z%" (
+    echo     WARNING: gfx803 rocBLAS pack download failed - NOT deployed.
+) else if not exist "%SZR%" (
+    echo     WARNING: 7zr.exe download failed - gfx803 rocBLAS pack NOT deployed.
 ) else (
-    echo     WARNING: HIP_PATH not set - gfx803 rocBLAS pack NOT deployed.
-    echo     Install the HIP SDK and set HIP_PATH, then re-run install.bat.
+    if not exist "%DL%\rocm-alup\rocblas.dll" (
+        "%SZR%" x "%ALUP_7Z%" "-o%DL%\rocm-alup" -y >nul 2>nul
+    )
+    if exist "%DL%\rocm-alup\rocblas.dll" (
+        if not exist "%HIP_LOCAL%\bin\library" mkdir "%HIP_LOCAL%\bin\library"
+        copy /y "%DL%\rocm-alup\rocblas.dll" "%HIP_LOCAL%\bin\rocblas.dll" >nul
+        xcopy /e /y /q "%DL%\rocm-alup\library" "%HIP_LOCAL%\bin\library\" >nul
+        for %%F in ("%DL%\rocm-alup\*.dll") do if /I not "%%~nxF"=="rocblas.dll" copy /y "%%~fF" "%HIP_LOCAL%\bin\%%~nxF" >nul
+        echo     gfx803 rocBLAS pack deployed to %HIP_LOCAL%\bin (project-only)
+    ) else (
+        echo     WARNING: gfx803 rocBLAS pack extract failed - NOT deployed.
+    )
 )
 echo.
 

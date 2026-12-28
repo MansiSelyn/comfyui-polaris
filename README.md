@@ -54,18 +54,20 @@ Requirements:
 - Windows
 - An AMD Polaris GPU (RX 4xx / 5xx)
 - Python 3.8-3.12 ([python.org](https://www.python.org/downloads/))
-  — newer Python versions are not supported by one of the backends
+  - newer Python versions are not supported by one of the backends
 
 Steps:
 
 1. Install Python (check the box to add it to your `PATH`).
 2. Run `install.bat` in this folder and wait. It creates the two Python
-   environments and downloads what it needs on first run.
-3. Optionally install the AMD HIP SDK 5.7.1 and set the `HIP_PATH` environment
-   variable — this is only needed for the faster ZLUDA backend.
+   environments and downloads what it needs on first run, including the
+   ZLUDA/HIP runtime into a local `hip\` folder inside this project.
 
-That's it. If the ZLUDA download fails or HIP is missing, the installer warns
-and continues; DirectML still works.
+That's it. No AMD HIP SDK installer and no system-wide `HIP_PATH` needed; the
+project uses its own local `hip\` folder (process-only). `install.bat` downloads
+the AMD HIP package, extracts the needed HIP runtime DLLs into `hip\`, and
+deletes the package exe afterwards. If a download fails, the installer warns and
+continues; DirectML still works.
 
 ## Running
 
@@ -103,7 +105,7 @@ Verified on an 8 GB RX 570:
 
 Known rough edges (the experiment in action):
 
-- Not every model type is supported — anything needing NVIDIA-only kernel
+- Not every model type is supported - anything needing NVIDIA-only kernel
   libraries (fp8/fp4 quantized models, some newer VAEs) errors out clearly.
 - Don't let `pip` upgrade `torch` yourself; it can break the pinned versions.
   Re-run `install.bat` to restore them.
@@ -112,10 +114,10 @@ Known rough edges (the experiment in action):
 
 ## Project layout
 
-- `install.bat` — the whole setup: environments + automatic ZLUDA runtime
+- `install.bat` - the whole setup: environments + automatic ZLUDA runtime
   download and deployment.
-- `requirements.txt` — dependency manifest organized into DIRECTML / ZLUDA /
+- `requirements.txt` - dependency manifest organized into DIRECTML / ZLUDA /
   MANAGER sections.
-- `comfy\` — the ComfyUI engine, lightly patched for this experiment.
-- `main.py` — the entry point; it knows how to relaunch itself into the right
+- `comfy\` - the ComfyUI engine, lightly patched for this experiment.
+- `main.py` - the entry point; it knows how to relaunch itself into the right
   environment for the backend you chose.

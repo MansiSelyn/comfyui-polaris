@@ -1,6 +1,6 @@
 # Re-launch a --zluda / --directml run under its own venv interpreter when the
-# current one can't provide it. ZLUDA's shims load the HIP runtime from
-# %HIP_PATH%\bin, so that directory is put on PATH before torch imports.
+# current one can't provide it. ZLUDA's shims load the HIP runtime from a local
+# hip\bin folder (or HIP_PATH, if set), so it is put on PATH before torch imports.
 import os as _os
 import sys as _sys
 
@@ -23,11 +23,10 @@ if "--zluda" not in _sys.argv and "--directml" not in _sys.argv:
         pass
 
 if "--zluda" in _sys.argv:
-    _hip_path = _os.environ.get("HIP_PATH", "").strip("\\")
-    if _hip_path:
-        _hip_bin = _os.path.join(_hip_path, "bin")
-        if _hip_bin.lower() not in _os.environ.get("Path", "").lower():
-            _os.environ["Path"] = _hip_bin + ";" + _os.environ.get("Path", "")
+    _hip_path = _os.environ.get("HIP_PATH", "").strip().strip('"').rstrip("\\/") or _os.path.join(_os.path.dirname(__file__), "hip")
+    _hip_bin = _os.path.join(_hip_path, "bin")
+    if _os.path.isdir(_hip_bin) and _hip_bin.lower() not in _os.environ.get("Path", "").lower():
+        _os.environ["Path"] = _hip_bin + ";" + _os.environ.get("Path", "")
     _relaunch(".venv-zluda")
 elif "--directml" in _sys.argv:
     _relaunch(".venv")
