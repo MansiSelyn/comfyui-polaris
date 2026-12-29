@@ -215,6 +215,17 @@ if defined ROCM_LIBS_NEED (
     echo     gfx803 ROCmLibs already present
 )
 
+rem ---- TEMPORARY / DANGEROUS: amdhip64.dll AV patch (gfx803/ZLUDA) ----
+rem NOPs hipMemGetAccess error-log call (RVA 0x3A8D78) to avoid the observed AV.
+rem This is NOT a real fix: it hides the logging crash after an internal HIP failure
+rem and may cause corruption/wrong results. Remove when HIP/ZLUDA is fixed.
+if exist "%HIP_LOCAL%\bin\amdhip64.dll" (
+    echo     TEMPORARY: applying amdhip64.dll hipMemGetAccess AV patch (DANGEROUS, not a real fix^)...)
+    %PYEXE% scripts\patch_amdhip64_av.py "%HIP_LOCAL%\bin\amdhip64.dll"
+    if errorlevel 1 (
+        echo     WARNING: amdhip64.dll AV patch failed or did not match - leaving DLL unchanged.
+    )
+)
 echo.
 
 echo [5/5] Precompiling bytecode
