@@ -183,41 +183,38 @@ if not exist "%HIP_LOCAL%\bin\rocblas.dll" (
     )
 )
 
-rem ---- gfx803 rocBLAS tensile libs (brknsoul ROCmLibs, HIP 5.7.1) ----
+rem ---- gfx803 rocBLAS libs (brknsoul ROCmLibs, HIP 5.7.1) ----
 rem The AMD 23.Q4 ROCm SDK provides a HIP-5.7 rocblas.dll but no gfx803 Tensile
-rem kernels. ROCmLibs.7z supplies TensileLibrary.dat + the gfx803 kernel files
-rem that rocblas.dll loads; we extract only those (no rocblas.dll overwrite).
+rem kernels. ROCmLibs.7z supplies rocblas.dll + TensileLibrary.dat + gfx803 kernels.
+rem ROCmLibs rocblas.dll takes priority in this project's hip\bin (no system files touched).
 if not exist "%HIP_LOCAL%\bin\library\TensileLibrary.dat" (
+    set "ROCM_LIBS_NEED=1"
+) else if not exist "%HIP_LOCAL%\bin\.rocm_libs_rocblas" (
+    set "ROCM_LIBS_NEED=1"
+) else (
+    set "ROCM_LIBS_NEED="
+)
+if defined ROCM_LIBS_NEED (
     if not exist "%ROCM_LIBS_7Z%" (
         curl.exe --ssl-no-revoke -fLsS -o "%ROCM_LIBS_7Z%" "https://github.com/brknsoul/ROCmLibs/raw/refs/heads/main/ROCmLibs.7z" >nul 2>nul
         if errorlevel 1 if exist "%ROCM_LIBS_7Z%" del /f /q "%ROCM_LIBS_7Z%" >nul 2>nul
     )
     if not exist "%ROCM_LIBS_7Z%" (
-        echo     WARNING: ROCmLibs.7z download failed - gfx803 Tensile libs NOT deployed.
+        echo     WARNING: ROCmLibs.7z download failed - gfx803 rocBLAS libs NOT deployed.
     ) else (
-        %PYEXE% scripts\extract_amd_hip.py "%ROCM_LIBS_7Z%" "%HIP_LOCAL%\bin" library/TensileLibrary.dat library/TensileLibrary_gfx803.co library/Kernels.so-000-gfx803.hsaco library/TensileManifest.txt >nul 2>nul
+        %PYEXE% scripts\extract_amd_hip.py "%ROCM_LIBS_7Z%" "%HIP_LOCAL%\bin" rocblas.dll library/TensileLibrary.dat library/TensileLibrary_gfx803.co library/Kernels.so-000-gfx803.hsaco library/TensileManifest.txt >nul 2>nul
         if exist "%ROCM_LIBS_7Z%" del /f /q "%ROCM_LIBS_7Z%" >nul 2>nul
         if exist "%HIP_LOCAL%\bin\library\TensileLibrary.dat" (
-            echo     gfx803 Tensile libs deployed to %HIP_LOCAL%\bin\library
+            echo rocblas> "%HIP_LOCAL%\bin\.rocm_libs_rocblas"
+            echo     gfx803 ROCmLibs deployed to %HIP_LOCAL%\bin (rocblas.dll + tensile libs)
         ) else (
-            echo     WARNING: ROCmLibs.7z extract failed - gfx803 Tensile libs NOT deployed.
+            echo     WARNING: ROCmLibs.7z extract failed - gfx803 ROCmLibs NOT deployed.
         )
     )
 ) else (
-    echo     gfx803 Tensile libs already present
+    echo     gfx803 ROCmLibs already present
 )
 
-rem ---- TEMPORARY / DANGEROUS: amdhip64.dll AV patch (gfx803/ZLUDA) ----
-rem NOPs hipMemGetAccess error-log call (RVA 0x3A8D78) to avoid the observed AV.
-rem This is NOT a real fix: it hides the logging crash after an internal HIP failure
-rem and may cause corruption/wrong results. Remove when HIP/ZLUDA is fixed.
-if exist "%HIP_LOCAL%\bin\amdhip64.dll" (
-    echo     TEMPORARY: applying amdhip64.dll hipMemGetAccess AV patch (DANGEROUS, not a real fix^)...)
-    %PYEXE% scripts\patch_amdhip64_av.py "%HIP_LOCAL%\bin\amdhip64.dll"
-    if errorlevel 1 (
-        echo     WARNING: amdhip64.dll AV patch failed or did not match - leaving DLL unchanged.
-    )
-)
 echo.
 
 echo [5/5] Precompiling bytecode
