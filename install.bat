@@ -163,7 +163,7 @@ if not exist "%HIP_LOCAL%\bin\rocblas.dll" (
                 echo     WARNING: AMD HIP package extract failed or layout changed.
             )
             if exist "%DL%\amd-extracted\Packages\Apps\ROCmSDKPackages\LibrariesRuntime\ROCm_Libs_RT.msi" (
-                start /wait msiexec /a "%DL%\amd-extracted\Packages\Apps\ROCmSDKPackages\LibrariesRuntime\ROCm_Libs_RT.msi" /qn TARGETDIR="%DL%\rocm-libs" /l*v "%DL%\rocm-msi.log"
+                msiexec /a "%DL%\amd-extracted\Packages\Apps\ROCmSDKPackages\LibrariesRuntime\ROCm_Libs_RT.msi" /qn TARGETDIR="%DL%\rocm-libs" /l*v "%DL%\rocm-msi.log"
                 for /r "%DL%\rocm-libs" %%F in (rocblas.dll) do if exist "%%~fF" xcopy /e /y /q "%%~dpF*" "%HIP_LOCAL%\bin\" >nul 2>nul
                 if exist "%HIP_LOCAL%\bin\rocblas.dll" (
                     echo     ROCm math libs deployed to %HIP_LOCAL%\bin project-only
