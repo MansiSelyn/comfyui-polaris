@@ -79,6 +79,9 @@ if errorlevel 1 ( echo ERROR: DIRECTML section missing in %REQ% & exit /b 1 )
 ".venv\Scripts\python.exe" -m pip install --upgrade pip >nul
 ".venv\Scripts\python.exe" -m pip install -r "%TEMP%\req-directml.txt"
 if errorlevel 1 ( echo ERROR: DirectML dependencies failed to install. & exit /b 1 )
+".venv\Scripts\python.exe" -m pip uninstall -y kernels >nul 2>nul
+".venv\Scripts\python.exe" scripts\patch_venv_security.py ".venv"
+if errorlevel 1 ( echo ERROR: Security patch failed for .venv & exit /b 1 )
 echo.
 
 echo [2/4] ComfyUI-Manager (.venv)
@@ -98,6 +101,9 @@ if errorlevel 1 ( echo ERROR: ZLUDA section missing in %REQ% & exit /b 1 )
 ".venv-zluda\Scripts\python.exe" -m pip install --upgrade pip >nul
 ".venv-zluda\Scripts\python.exe" -m pip install -r "%TEMP%\req-zluda.txt"
 if errorlevel 1 ( echo ERROR: ZLUDA dependencies failed to install. & exit /b 1 )
+".venv-zluda\Scripts\python.exe" -m pip uninstall -y kernels >nul 2>nul
+".venv-zluda\Scripts\python.exe" scripts\patch_venv_security.py ".venv-zluda"
+if errorlevel 1 ( echo ERROR: Security patch failed for .venv-zluda & exit /b 1 )
 echo.
 
 echo [4/4] ZLUDA runtime download + deploy
