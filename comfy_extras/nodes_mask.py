@@ -1,5 +1,4 @@
 import numpy as np
-import scipy.ndimage
 import torch
 import comfy.utils
 import comfy.model_management
@@ -366,22 +365,22 @@ class GrowMask(IO.ComfyNode):
 
     @classmethod
     def execute(cls, mask, expand, tapered_corners) -> IO.NodeOutput:
-        c = 0 if tapered_corners else 1
-        kernel = np.array([[c, 1, c],
-                           [1, 1, 1],
-                           [c, 1, c]])
-        mask = mask.reshape((-1, mask.shape[-2], mask.shape[-1]))
-        out = []
-        for m in mask:
-            output = m.numpy()
+        mask = mask.reshape((-1, 1, mask.shape[-2], mask.shape[-1]))
+        if expand == 0:
+            return IO.NodeOutput(mask.squeeze(1))
+        out = -mask if expand < 0 else mask
+        if tapered_corners:
             for _ in range(abs(expand)):
-                if expand < 0:
-                    output = scipy.ndimage.grey_erosion(output, footprint=kernel)
-                else:
-                    output = scipy.ndimage.grey_dilation(output, footprint=kernel)
-            output = torch.from_numpy(output)
-            out.append(output)
-        return IO.NodeOutput(torch.stack(out, dim=0))
+                out = torch.maximum(
+                    torch.nn.functional.max_pool2d(out, (1, 3), stride=1, padding=(0, 1)),
+                    torch.nn.functional.max_pool2d(out, (3, 1), stride=1, padding=(1, 0)),
+                )
+        else:
+            for _ in range(abs(expand)):
+                out = torch.nn.functional.max_pool2d(out, 3, stride=1, padding=1)
+        if expand < 0:
+            out = -out
+        return IO.NodeOutput(out.squeeze(1))
 
     expand_mask = execute  # TODO: remove
 

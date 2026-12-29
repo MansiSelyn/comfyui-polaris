@@ -14,7 +14,7 @@ if not exist "%REQ%" (
     exit /b 1
 )
 
-rem ---- pick a Python 3.8-3.12 interpreter ----
+rem ---- pick a Python 3.10-3.12 interpreter ----
 set "PYEXE="
 where py >nul 2>nul
 if not errorlevel 1 (
@@ -22,18 +22,18 @@ if not errorlevel 1 (
     if not errorlevel 1 set "PYEXE=py -3.12"
 )
 if not defined PYEXE (
-    python -c "import sys; sys.exit(0 if (3, 8) <= sys.version_info[0:2] < (3, 13) else 1)" >nul 2>nul
+    python -c "import sys; sys.exit(0 if (3, 10) <= sys.version_info[0:2] < (3, 13) else 1)" >nul 2>nul
     if not errorlevel 1 set "PYEXE=python"
 )
 if not defined PYEXE (
-    echo ERROR: Python 3.8-3.12 not found.
+    echo ERROR: Python 3.10-3.12 not found.
     echo Install Python 3.12 from https://www.python.org/downloads/ and re-run.
     exit /b 1
 )
 echo Using interpreter: %PYEXE%
 echo.
 
-echo [0/4] Folder structure
+echo [0/5] Folder structure
 rem ---- runtime folders (a fresh clone ships none) ----
 for %%D in (input output user temp custom_nodes blueprints) do if not exist "%%D" mkdir "%%D"
 for %%D in (audio_encoders background_removal checkpoints clip clip_vision configs controlnet detection diffusers diffusion_models embeddings frame_interpolation geometry_estimation gligen hypernetworks latent_upscale_models loras model_patches optical_flow photomaker style_models text_encoders unet upscale_models vae vae_approx) do if not exist "models\%%D" mkdir "models\%%D"
@@ -69,7 +69,7 @@ for %%F in (
 ) do if not exist "%%~F" type nul > "%%~F"
 echo.
 
-echo [1/4] DirectML venv (.venv) - primary Polaris backend
+echo [1/5] DirectML venv (.venv) - primary Polaris backend
 if not exist ".venv\Scripts\python.exe" (
     %PYEXE% -m venv .venv
     if errorlevel 1 ( echo ERROR: failed to create .venv & exit /b 1 )
@@ -77,21 +77,21 @@ if not exist ".venv\Scripts\python.exe" (
 call :extract DIRECTML "%TEMP%\req-directml.txt"
 if errorlevel 1 ( echo ERROR: DIRECTML section missing in %REQ% & exit /b 1 )
 ".venv\Scripts\python.exe" -m pip install --upgrade pip >nul
-".venv\Scripts\python.exe" -m pip install -r "%TEMP%\req-directml.txt"
+".venv\Scripts\python.exe" -m pip install --prefer-binary -r "%TEMP%\req-directml.txt"
 if errorlevel 1 ( echo ERROR: DirectML dependencies failed to install. & exit /b 1 )
 ".venv\Scripts\python.exe" -m pip uninstall -y kernels >nul 2>nul
 ".venv\Scripts\python.exe" scripts\patch_venv_security.py ".venv"
 if errorlevel 1 ( echo ERROR: Security patch failed for .venv & exit /b 1 )
 echo.
 
-echo [2/4] ComfyUI-Manager (.venv)
+echo [2/5] ComfyUI-Manager (.venv)
 call :extract MANAGER "%TEMP%\req-manager.txt"
 if not errorlevel 1 (
-    ".venv\Scripts\python.exe" -m pip install -r "%TEMP%\req-manager.txt"
+    ".venv\Scripts\python.exe" -m pip install --prefer-binary -r "%TEMP%\req-manager.txt"
 )
 echo.
 
-echo [3/4] ZLUDA venv (.venv-zluda) - optional backend
+echo [3/5] ZLUDA venv (.venv-zluda) - optional backend
 if not exist ".venv-zluda\Scripts\python.exe" (
     %PYEXE% -m venv .venv-zluda
     if errorlevel 1 ( echo ERROR: failed to create .venv-zluda & exit /b 1 )
@@ -99,14 +99,14 @@ if not exist ".venv-zluda\Scripts\python.exe" (
 call :extract ZLUDA "%TEMP%\req-zluda.txt"
 if errorlevel 1 ( echo ERROR: ZLUDA section missing in %REQ% & exit /b 1 )
 ".venv-zluda\Scripts\python.exe" -m pip install --upgrade pip >nul
-".venv-zluda\Scripts\python.exe" -m pip install -r "%TEMP%\req-zluda.txt"
+".venv-zluda\Scripts\python.exe" -m pip install --prefer-binary -r "%TEMP%\req-zluda.txt"
 if errorlevel 1 ( echo ERROR: ZLUDA dependencies failed to install. & exit /b 1 )
 ".venv-zluda\Scripts\python.exe" -m pip uninstall -y kernels >nul 2>nul
 ".venv-zluda\Scripts\python.exe" scripts\patch_venv_security.py ".venv-zluda"
 if errorlevel 1 ( echo ERROR: Security patch failed for .venv-zluda & exit /b 1 )
 echo.
 
-echo [4/4] ZLUDA runtime download + deploy
+echo [4/5] ZLUDA runtime download + deploy
 set "DL=%TEMP%\comfyui-polaris"
 if not exist "%DL%" mkdir "%DL%"
 set "ZL_ZIP=%DL%\zluda.zip"
@@ -194,6 +194,14 @@ if not exist "%ALUP_7Z%" (
     ) else (
         echo     WARNING: gfx803 rocBLAS pack extract failed - NOT deployed.
     )
+)
+echo.
+
+echo [5/5] Precompiling bytecode
+if exist ".venv\Scripts\python.exe" (
+    ".venv\Scripts\python.exe" -m compileall -q comfy comfy_extras comfy_execution app api_server >nul 2>nul
+) else if exist ".venv-zluda\Scripts\python.exe" (
+    ".venv-zluda\Scripts\python.exe" -m compileall -q comfy comfy_extras comfy_execution app api_server >nul 2>nul
 )
 echo.
 

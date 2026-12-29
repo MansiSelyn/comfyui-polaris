@@ -1213,8 +1213,10 @@ def tiled_scale_multidim(samples, function, tile=(64, 64), overlap=8, upscale_am
                     ps_view = ps_view.narrow(d + 2, 0, l)
                     mask_view = mask_view.narrow(d + 2, 0, l)
 
-            o.add_(ps_view * mask_view)
+            ps_view.mul_(mask_view)
+            o.add_(ps_view)
             o_d.add_(mask_view)
+            del ps, ps_view, mask, mask_view
 
             if pbar is not None:
                 pbar.update(1)

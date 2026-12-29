@@ -11,7 +11,7 @@
 #   MANAGER  - installs into .venv       (ComfyUI-Manager)
 #
 # Each section keeps its own full list so it works as a standalone file too.
-# Needs Python 3.8-3.12 (torch-directml does not support 3.13+).
+# Needs Python 3.10-3.12 (numpy 2.1.1 needs 3.10+, torch-directml no 3.13+).
 
 # ============================================================
 # ==== DIRECTML ====
@@ -21,32 +21,32 @@
 #     It is pinned to torch==2.4.1 / torchvision==0.19.1 (the newest it supports).
 #   - comfy-kitchen is excluded: it is a CUDA/ROCm kernel library and its current
 #     release cannot even import on torch 2.4.1.
-#   - comfy-aimdo is kept: it imports fine on torch 2.4.1 and disables itself
-#     automatically on DirectML (legacy ModelPatcher is used instead).
+#   - comfy-aimdo is excluded: Polaris/DirectML/ZLUDA cannot use DynamicVRAM
+#     and its imports are guarded (legacy ModelPatcher is used instead).
 
 torch-directml
 torch==2.4.1
 torchvision==0.19.1
 torchaudio==2.4.1
 torchsde
-numpy==1.26.4
+numpy==2.1.1
 einops
 transformers>=4.50.3,<5
 tokenizers>=0.13.3
 sentencepiece
-safetensors>=0.4.2
+safetensors>=0.4.2,<0.8.0
 aiohttp>=3.11.8
 yarl>=1.18.0
 pyyaml
 Pillow
-scipy
+scipy==1.15.3
 tqdm
 psutil
 alembic
 SQLAlchemy>=2.0.0
 filelock
-av>=16.0.0
-comfy-aimdo==0.4.13
+av>=17.1.0
+orjson
 requests
 simpleeval>=1.0.0
 blake3
@@ -81,14 +81,14 @@ comfy-angle
 # windows-rocm5 shims replace. Newer torch drops cu118 builds.
 #
 # ZLUDA prerequisites outside this file:
-#   - HIP SDK 5.7.1 installed with HIP_PATH set (used by the ZLUDA DLLs).
+#   - install.bat downloads/deploys a local project HIP runtime into hip\bin
+#     (no system-wide HIP SDK / HIP_PATH required; main.py falls back to HIP_PATH
+#     only if hip\bin is missing).
 #   - The gfx803 ROCmLibs rocBLAS pack (rocblas.dll + library/ from the
-#     downloaded alup-gfx803 archive) placed in %HIP_PATH%\bin so rocBLAS has
-#     Polaris kernels.
-#   - The ZLUDA windows-rocm5 DLLs dropped into the venv's torch\lib so torch
+#     downloaded alup-gfx803 archive) is placed in hip\bin for Polaris kernels.
+#   - ZLUDA windows-rocm5 DLLs are copied into .venv-zluda\torch\lib so torch
 #     loads the CUDA shims instead of the real NVIDIA DLLs.
-#     install.bat downloads both archives and does all three; it skips the ZLUDA
-#     deployment (with a warning) when a download fails or HIP_PATH is unset.
+#     install.bat downloads and deploys these; it warns if a download fails.
 #
 # Do NOT add torch-directml here. comfy-kitchen is intentionally left out (its
 # import is guarded in the fork). The DirectML stack lives in the DIRECTML section.
@@ -99,7 +99,7 @@ torch==2.4.1+cu118
 torchvision==0.19.1+cu118
 torchaudio==2.4.1+cu118
 torchsde
-numpy==1.26.4
+numpy==2.1.1
 einops
 transformers==4.51.3
 tokenizers>=0.13.3
@@ -109,14 +109,14 @@ aiohttp>=3.11.8
 yarl>=1.18.0
 pyyaml
 Pillow
-scipy
+scipy==1.15.3
 tqdm
 psutil
 alembic
 SQLAlchemy>=2.0.0
 filelock
-av>=16.0.0
-comfy-aimdo==0.4.13
+av>=17.1.0
+orjson
 requests
 simpleeval>=1.0.0
 blake3

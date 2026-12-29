@@ -33,8 +33,11 @@ import comfy.memory_management
 import comfy.system_memory
 import comfy.utils
 import comfy.quant_ops
-import comfy_aimdo.host_buffer
-import comfy_aimdo.vram_buffer
+try:
+    import comfy_aimdo.host_buffer
+    import comfy_aimdo.vram_buffer
+except ImportError:
+    comfy_aimdo = None
 from comfy.internal_logging import detail
 
 from typing import TYPE_CHECKING
@@ -147,6 +150,7 @@ def _amd_gpu_detected():
 
 
 directml_enabled = False
+directml_device = None
 if args.zluda:
     # Explicit ZLUDA launch (python main.py --zluda). ZLUDA exposes the HIP/ROCm
     # runtime through CUDA DLL shims, so torch is a normal CUDA build and the
@@ -205,12 +209,14 @@ elif os.getenv("COMFYUI_POLARIS_AUTO_DIRECTML", "1") == "1" and not torch.cuda.i
             lowvram_available = False
 
 
-def _directml_total_memory():
+def _directml_total_memory(device_index=None):
     # torch_directml does not expose the adapter's VRAM, so get_total_memory()
     # used a 1 GB placeholder and the memory manager underbudgeted on Polaris
     # cards. Query the real value from the D3D12 adapter (DXGI) instead.
-    if _directml_total_memory.cache is not None:
-        return _directml_total_memory.cache
+    if device_index is None:
+        device_index = directml_device.index if directml_device is not None and directml_device.index is not None else 0
+    if device_index in _directml_total_memory.cache:
+        return _directml_total_memory.cache[device_index]
     try:
         import ctypes
         from ctypes import wintypes
@@ -253,7 +259,7 @@ def _directml_total_memory():
 
         enum_adapters1 = ctypes.CFUNCTYPE(ctypes.c_long, ctypes.c_void_p, wintypes.UINT, ctypes.POINTER(ctypes.c_void_p))
         adapter = ctypes.c_void_p()
-        hr = ctypes.cast(factory_vtbl[12], enum_adapters1)(factory, 0, ctypes.byref(adapter))
+        hr = ctypes.cast(factory_vtbl[12], enum_adapters1)(factory, device_index, ctypes.byref(adapter))
         if hr < 0 or not adapter.value:
             release(factory)
             return 0
@@ -267,13 +273,13 @@ def _directml_total_memory():
         release(factory)
         if hr < 0:
             return 0
-        _directml_total_memory.cache = int(desc.DedicatedVideoMemory)
+        _directml_total_memory.cache[device_index] = int(desc.DedicatedVideoMemory)
     except Exception:
-        _directml_total_memory.cache = 0
-    return _directml_total_memory.cache
+        _directml_total_memory.cache[device_index] = 0
+    return _directml_total_memory.cache[device_index]
 
 
-_directml_total_memory.cache = None
+_directml_total_memory.cache = {}
 
 
 try:
@@ -476,7 +482,7 @@ def get_total_memory(dev=None, torch_total_too=False):
         mem_total_torch = mem_total
     else:
         if directml_enabled:
-            mem_total = _directml_total_memory() or (1024 * 1024 * 1024)
+            mem_total = _directml_total_memory(getattr(dev, "index", None)) or (1024 * 1024 * 1024)
             mem_total_torch = mem_total
         elif is_intel_xpu():
             stats = torch.xpu.memory_stats(dev)
@@ -1938,7 +1944,7 @@ def get_free_memory(dev=None, torch_free_too=False):
         mem_free_torch = mem_free_total
     else:
         if directml_enabled:
-            mem_free_total = _directml_total_memory() or (1024 * 1024 * 1024)
+            mem_free_total = _directml_total_memory(getattr(dev, "index", None)) or (1024 * 1024 * 1024)
             mem_free_torch = mem_free_total
         elif is_intel_xpu():
             stats = torch.xpu.memory_stats(dev)

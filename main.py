@@ -27,6 +27,9 @@ if "--zluda" in _sys.argv:
     _hip_bin = _os.path.join(_hip_path, "bin")
     if _os.path.isdir(_hip_bin) and _hip_bin.lower() not in _os.environ.get("Path", "").lower():
         _os.environ["Path"] = _hip_bin + ";" + _os.environ.get("Path", "")
+    if not _os.environ.get("ZLUDA_CACHE_DIR"):
+        _os.environ["ZLUDA_CACHE_DIR"] = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "zluda_cache")
+    _os.makedirs(_os.environ["ZLUDA_CACHE_DIR"], exist_ok=True)
     _relaunch(".venv-zluda")
 elif "--directml" in _sys.argv:
     _relaunch(".venv")
@@ -93,9 +96,12 @@ if __name__ == "__main__" and args.debug_hang:
 
     signal.signal(signal.SIGINT, dump_traceback_on_sigint)
 
-import comfy_aimdo.control
+try:
+    import comfy_aimdo.control
+except ImportError:
+    comfy_aimdo = None
 
-if enables_dynamic_vram():
+if comfy_aimdo is not None and enables_dynamic_vram() and not (args.zluda or args.directml is not None):
     simple_vram_headroom = None if args.reserve_vram is None else int(args.reserve_vram * 1024 ** 3)
     try:
         comfy_aimdo.control.init(simple_vram_headroom=simple_vram_headroom, nvml_pressure=not args.disable_nvml_pressure)
@@ -276,7 +282,7 @@ import hook_breaker_ac10a0
 import comfy.memory_management
 import comfy.model_patcher
 
-if args.enable_dynamic_vram or (enables_dynamic_vram() and comfy.model_management.is_nvidia()):
+if comfy_aimdo is not None and not (args.zluda or args.directml is not None) and (args.enable_dynamic_vram or (enables_dynamic_vram() and comfy.model_management.is_nvidia())):
     if (not args.enable_dynamic_vram) and (comfy.model_management.torch_version_numeric < (2, 8)):
         logging.warning("Unsupported Pytorch detected. DynamicVRAM support requires Pytorch version 2.8 or later. Falling back to legacy ModelPatcher. VRAM estimates may be unreliable especially on Windows")
     else:
@@ -579,11 +585,6 @@ if __name__ == "__main__":
     # Running directly, just start ComfyUI.
     logging.info("Python version: {}".format(sys.version))
     logging.info("ComfyUI version: {}".format(comfyui_version.__version__))
-    for package in ("comfy-aimdo", "comfy-kitchen"):
-        try:
-            logging.info("{} version: {}".format(package, importlib.metadata.version(package)))
-        except:
-            pass
 
     if sys.version_info.major == 3 and sys.version_info.minor < 10:
         logging.warning("WARNING: You are using a python version older than 3.10, please upgrade to a newer one. 3.12 and above is recommended.")

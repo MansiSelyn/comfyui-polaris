@@ -36,13 +36,15 @@ import comfy.model_management
 import comfy.ops
 import comfy.patcher_extension
 import comfy.utils
-import comfy_aimdo.host_buffer
+try:
+    import comfy_aimdo.host_buffer
+    import comfy_aimdo.model_vbar
+except ImportError:
+    comfy_aimdo = None
 from comfy.comfy_types import UnetWrapperFunction
 from comfy.internal_logging import detail
 from comfy.quant_ops import QuantizedTensor
 from comfy.patcher_extension import CallbacksMP, PatcherInjection, WrappersMP
-
-import comfy_aimdo.model_vbar
 
 def is_model_patcher_output(output):
     return isinstance(output, ModelPatcher) or isinstance(getattr(output, "patcher", None), ModelPatcher)

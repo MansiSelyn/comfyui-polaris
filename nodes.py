@@ -4,6 +4,10 @@ import torch
 import os
 import sys
 import json
+try:
+    import orjson
+except ImportError:
+    orjson = None
 import glob
 import hashlib
 import inspect
@@ -502,6 +506,15 @@ class InpaintModelConditioning:
         return (out[0], out[1], out_latent)
 
 
+def _json_dumps(obj):
+    if orjson is not None:
+        try:
+            return orjson.dumps(obj, option=orjson.OPT_NON_STR_KEYS | orjson.OPT_SERIALIZE_NUMPY).decode("utf-8")
+        except TypeError:
+            pass
+    return json.dumps(obj)
+
+
 class SaveLatent:
     SEARCH_ALIASES = ["export latent"]
 
@@ -529,14 +542,14 @@ class SaveLatent:
         # support save metadata for latent sharing
         prompt_info = ""
         if prompt is not None:
-            prompt_info = json.dumps(prompt)
+            prompt_info = _json_dumps(prompt)
 
         metadata = None
         if not args.disable_metadata:
             metadata = {"prompt": prompt_info}
             if extra_pnginfo is not None:
                 for x in extra_pnginfo:
-                    metadata[x] = json.dumps(extra_pnginfo[x])
+                    metadata[x] = _json_dumps(extra_pnginfo[x])
 
         file = f"{filename}_{counter:05}_.latent"
 
@@ -1661,7 +1674,7 @@ class SaveImage:
         self.output_dir = folder_paths.get_output_directory()
         self.type = "output"
         self.prefix_append = ""
-        self.compress_level = 4
+        self.compress_level = 1
 
     @classmethod
     def INPUT_TYPES(s):
@@ -1694,16 +1707,16 @@ class SaveImage:
         full_output_folder, filename, counter, subfolder, filename_prefix = folder_paths.get_save_image_path(filename_prefix, self.output_dir, images[0].shape[1], images[0].shape[0])
         results = list()
         for (batch_number, image) in enumerate(images):
-            i = 255. * image.cpu().numpy()
-            img = Image.fromarray(np.clip(i, 0, 255).astype(np.uint8))
+            i = (torch.nan_to_num(image, nan=0.0, posinf=1.0, neginf=0.0) * 255.0).clamp_(0, 255).to(torch.uint8).cpu().numpy()
+            img = Image.fromarray(i)
             metadata = None
             if not args.disable_metadata:
                 metadata = PngInfo()
                 if prompt is not None:
-                    metadata.add_text("prompt", json.dumps(prompt))
+                    metadata.add_text("prompt", _json_dumps(prompt))
                 if extra_pnginfo is not None:
                     for x in extra_pnginfo:
-                        metadata.add_text(x, json.dumps(extra_pnginfo[x]))
+                        metadata.add_text(x, _json_dumps(extra_pnginfo[x]))
 
             filename_with_batch_num = filename.replace("%batch_num%", str(batch_number))
             file = f"{filename_with_batch_num}_{counter:05}_.png"

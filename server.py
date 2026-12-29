@@ -20,6 +20,10 @@ from comfy_execution.jobs import (
 import uuid
 import urllib
 import json
+try:
+    import orjson
+except ImportError:
+    orjson = None
 import glob
 import struct
 import ssl
@@ -76,6 +80,32 @@ async def send_socket_catch_exception(function, message):
         await function(message)
     except (aiohttp.ClientError, aiohttp.ClientPayloadError, ConnectionResetError, BrokenPipeError, ConnectionError) as err:
         logging.warning("send error: {}".format(err))
+
+if orjson is not None:
+    _JSON_OPTS = orjson.OPT_NON_STR_KEYS | orjson.OPT_SERIALIZE_NUMPY
+    _JSONDecodeError = (json.JSONDecodeError, orjson.JSONDecodeError)
+    _json_loads = orjson.loads
+
+    def _json_dumps_bytes(obj):
+        try:
+            return orjson.dumps(obj, option=_JSON_OPTS)
+        except TypeError:
+            return json.dumps(obj).encode("utf-8")
+
+    def _json_dumps(obj):
+        return _json_dumps_bytes(obj).decode("utf-8")
+
+    def _json_response(data, status=200):
+        return web.Response(body=_json_dumps_bytes(data), status=status, content_type="application/json")
+else:
+    _JSONDecodeError = json.JSONDecodeError
+    _json_loads = json.loads
+    _json_dumps = json.dumps
+
+    def _json_dumps_bytes(obj):
+        return json.dumps(obj).encode("utf-8")
+
+    _json_response = web.json_response
 
 # Track deprecated paths that have been warned about to only warn once per file
 _deprecated_paths_warned = set()
@@ -297,7 +327,7 @@ class PromptServer():
                         logging.warning('ws connection closed with exception %s' % ws.exception())
                     elif msg.type == aiohttp.WSMsgType.TEXT:
                         try:
-                            data = json.loads(msg.data)
+                            data = _json_loads(msg.data)
                             # Check if first message is feature flags
                             if first_message and data.get("type") == "feature_flags":
                                 # Store client feature flags
@@ -315,7 +345,7 @@ class PromptServer():
                                     f"Feature flags negotiated for client {sid}: {client_flags}"
                                 )
                             first_message = False
-                        except json.JSONDecodeError:
+                        except _JSONDecodeError:
                             logging.warning(
                                 f"Invalid JSON received from client {sid}: {msg.data}"
                             )
@@ -337,13 +367,13 @@ class PromptServer():
         @routes.get("/embeddings")
         def get_embeddings(request):
             embeddings = folder_paths.get_filename_list("embeddings")
-            return web.json_response(list(map(lambda a: os.path.splitext(a)[0], embeddings)))
+            return _json_response(list(map(lambda a: os.path.splitext(a)[0], embeddings)))
 
         @routes.get("/models")
         def list_model_types(request):
             model_types = list(folder_paths.folder_names_and_paths.keys())
 
-            return web.json_response(model_types)
+            return _json_response(model_types)
 
         @routes.get("/models/{folder}")
         async def get_models(request):
@@ -351,7 +381,7 @@ class PromptServer():
             if folder not in folder_paths.folder_names_and_paths:
                 return web.Response(status=404)
             files = folder_paths.get_filename_list(folder)
-            return web.json_response(files)
+            return _json_response(files)
 
         @routes.get("/extensions")
         async def get_extensions(request):
@@ -365,7 +395,7 @@ class PromptServer():
                 extensions.extend(list(map(lambda f: "/extensions/" + urllib.parse.quote(
                     name) + "/" + os.path.relpath(f, dir).replace("\\", "/"), files)))
 
-            return web.json_response(extensions)
+            return _json_response(extensions)
 
         def get_dir_by_type(dir_type):
             if dir_type is None:
@@ -457,7 +487,7 @@ class PromptServer():
                     except Exception:
                         logging.warning("Failed to register uploaded image as asset", exc_info=True)
 
-                return web.json_response(resp)
+                return _json_response(resp)
             else:
                 return web.Response(status=400)
 
@@ -472,7 +502,7 @@ class PromptServer():
             post = await request.post()
 
             def image_save_function(image, post, filepath):
-                original_ref = json.loads(post.get("original_ref"))
+                original_ref = _json_loads(post.get("original_ref"))
                 filename, output_dir = folder_paths.annotated_filepath(original_ref['filename'])
 
                 if not filename:
@@ -678,10 +708,10 @@ class PromptServer():
             out = comfy.utils.safetensors_header(safetensors_path, max_size=1024*1024)
             if out is None:
                 return web.Response(status=404)
-            dt = json.loads(out)
+            dt = _json_loads(out)
             if "__metadata__" not in dt:
                 return web.Response(status=404)
-            return web.json_response(dt["__metadata__"])
+            return _json_response(dt["__metadata__"])
 
         @routes.get("/system_stats")
         async def system_stats(request):
@@ -734,7 +764,7 @@ class PromptServer():
                 },
                 "devices": device_entries
             }
-            return web.json_response(system_stats)
+            return _json_response(system_stats)
 
         @routes.get("/features")
         async def get_features(request):
@@ -742,11 +772,11 @@ class PromptServer():
             overrides = get_environment_overrides()
             if overrides:
                 features.update(overrides)
-            return web.json_response(features)
+            return _json_response(features)
 
         @routes.get("/prompt")
         async def get_prompt(request):
-            return web.json_response(self.get_queue_info())
+            return _json_response(self.get_queue_info())
 
         def node_info(node_class):
             obj_class = nodes.NODE_CLASS_MAPPINGS[node_class]
@@ -808,7 +838,7 @@ class PromptServer():
                     except Exception:
                         logging.error(f"[ERROR] An error occurred while retrieving information for the '{x}' node.")
                         logging.error(traceback.format_exc())
-                return web.json_response(out)
+                return _json_response(out)
 
         @routes.get("/object_info/{node_class}")
         async def get_object_info_node(request):
@@ -816,7 +846,7 @@ class PromptServer():
             out = {}
             if (node_class is not None) and (node_class in nodes.NODE_CLASS_MAPPINGS):
                 out[node_class] = node_info(node_class)
-            return web.json_response(out)
+            return _json_response(out)
 
         @routes.get("/api/jobs")
         async def get_jobs(request):
@@ -842,19 +872,19 @@ class PromptServer():
                 status_filter = [s.strip().lower() for s in status_param.split(',') if s.strip()]
                 invalid_statuses = [s for s in status_filter if s not in JobStatus.ALL]
                 if invalid_statuses:
-                    return web.json_response(
+                    return _json_response(
                         {"error": f"Invalid status value(s): {', '.join(invalid_statuses)}. Valid values: {', '.join(JobStatus.ALL)}"},
                         status=400
                     )
 
             if sort_by not in {'created_at', 'execution_duration'}:
-                return web.json_response(
+                return _json_response(
                     {"error": "sort_by must be 'created_at' or 'execution_duration'"},
                     status=400
                 )
 
             if sort_order not in {'asc', 'desc'}:
-                return web.json_response(
+                return _json_response(
                     {"error": "sort_order must be 'asc' or 'desc'"},
                     status=400
                 )
@@ -866,12 +896,12 @@ class PromptServer():
                 try:
                     limit = int(query.get('limit'))
                     if limit <= 0:
-                        return web.json_response(
+                        return _json_response(
                             {"error": "limit must be a positive integer"},
                             status=400
                         )
                 except (ValueError, TypeError):
-                    return web.json_response(
+                    return _json_response(
                         {"error": "limit must be an integer"},
                         status=400
                     )
@@ -883,7 +913,7 @@ class PromptServer():
                     if offset < 0:
                         offset = 0
                 except (ValueError, TypeError):
-                    return web.json_response(
+                    return _json_response(
                         {"error": "offset must be an integer"},
                         status=400
                     )
@@ -906,7 +936,7 @@ class PromptServer():
 
             has_more = (offset + len(jobs)) < total
 
-            return web.json_response({
+            return _json_response({
                 'jobs': jobs,
                 'pagination': {
                     'offset': offset,
@@ -921,7 +951,7 @@ class PromptServer():
             """Get a single job by ID."""
             job_id = request.match_info.get("job_id", None)
             if not job_id:
-                return web.json_response(
+                return _json_response(
                     {"error": "job_id is required"},
                     status=400
                 )
@@ -934,12 +964,12 @@ class PromptServer():
 
             job = get_job(job_id, running, queued, history)
             if job is None:
-                return web.json_response(
+                return _json_response(
                     {"error": "Job not found"},
                     status=404
                 )
 
-            return web.json_response(job)
+            return _json_response(job)
 
         def _cancel_job_by_id(job_id):
             """Cancel a single job by id using the queue's existing mechanics.
@@ -978,13 +1008,13 @@ class PromptServer():
             """
             job_id = request.match_info.get("job_id", None)
             if not job_id:
-                return web.json_response(
+                return _json_response(
                     {"error": "job_id is required"},
                     status=400
                 )
 
             cancelled = _cancel_job_by_id(job_id)
-            return web.json_response({"cancelled": cancelled})
+            return _json_response({"cancelled": cancelled})
 
         @routes.post("/api/jobs/cancel")
         async def cancel_jobs_batch(request):
@@ -1001,16 +1031,16 @@ class PromptServer():
             ids are still rejected up front with 400 (see below).
             """
             try:
-                json_data = await request.json()
-            except json.JSONDecodeError:
-                return web.json_response(
+                json_data = await request.json(loads=_json_loads)
+            except _JSONDecodeError:
+                return _json_response(
                     {"error": "Request body must be valid JSON"},
                     status=400
                 )
 
             job_ids = json_data.get("job_ids") if isinstance(json_data, dict) else None
             if not isinstance(job_ids, list):
-                return web.json_response(
+                return _json_response(
                     {"error": "job_ids must be a list"},
                     status=400
                 )
@@ -1027,7 +1057,7 @@ class PromptServer():
                 except (ValueError, AttributeError):
                     invalid_ids.append(jid if isinstance(jid, str) else repr(jid))
             if invalid_ids:
-                return web.json_response(
+                return _json_response(
                     {"error": "job_ids contains invalid id(s)", "invalid_ids": invalid_ids},
                     status=400,
                 )
@@ -1040,7 +1070,7 @@ class PromptServer():
                 if _cancel_job_by_id(jid):
                     cancelled = True
 
-            return web.json_response({"cancelled": cancelled})
+            return _json_response({"cancelled": cancelled})
 
         @routes.get("/history")
         async def get_history(request):
@@ -1054,12 +1084,12 @@ class PromptServer():
             else:
                 offset = -1
 
-            return web.json_response(self.prompt_queue.get_history(max_items=max_items, offset=offset))
+            return _json_response(self.prompt_queue.get_history(max_items=max_items, offset=offset))
 
         @routes.get("/history/{prompt_id}")
         async def get_history_prompt_id(request):
             prompt_id = request.match_info.get("prompt_id", None)
-            return web.json_response(self.prompt_queue.get_history(prompt_id=prompt_id))
+            return _json_response(self.prompt_queue.get_history(prompt_id=prompt_id))
 
         @routes.get("/queue")
         async def get_queue(request):
@@ -1067,12 +1097,12 @@ class PromptServer():
             current_queue = self.prompt_queue.get_current_queue_volatile()
             queue_info['queue_running'] = _remove_sensitive_from_queue(current_queue[0])
             queue_info['queue_pending'] = _remove_sensitive_from_queue(current_queue[1])
-            return web.json_response(queue_info)
+            return _json_response(queue_info)
 
         @routes.post("/prompt")
         async def post_prompt(request):
             logging.info("got prompt")
-            json_data =  await request.json()
+            json_data =  await request.json(loads=_json_loads)
             json_data = self.trigger_on_prompt(json_data)
 
             if "number" in json_data:
@@ -1101,7 +1131,7 @@ class PromptServer():
                             "details": "prompt_id must be a UUID string in canonical lowercase hyphenated form; omit it to let the server generate one",
                             "extra_info": {}
                         }
-                        return web.json_response({"error": error, "node_errors": {}}, status=400)
+                        return _json_response({"error": error, "node_errors": {}}, status=400)
 
                 partial_execution_targets = None
                 if "partial_execution_targets" in json_data:
@@ -1130,10 +1160,10 @@ class PromptServer():
                     extra_data["create_time"] = int(time.time() * 1000)  # timestamp in milliseconds
                     self.prompt_queue.put((number, prompt_id, prompt, extra_data, outputs_to_execute, sensitive))
                     response = {"prompt_id": prompt_id, "number": number, "node_errors": valid[3]}
-                    return web.json_response(response)
+                    return _json_response(response)
                 else:
                     logging.warning("invalid prompt: {}".format(valid[1]))
-                    return web.json_response({"error": valid[1], "node_errors": valid[3]}, status=400)
+                    return _json_response({"error": valid[1], "node_errors": valid[3]}, status=400)
             else:
                 error = {
                     "type": "no_prompt",
@@ -1141,11 +1171,11 @@ class PromptServer():
                     "details": "No prompt provided",
                     "extra_info": {}
                 }
-                return web.json_response({"error": error, "node_errors": {}}, status=400)
+                return _json_response({"error": error, "node_errors": {}}, status=400)
 
         @routes.post("/queue")
         async def post_queue(request):
-            json_data =  await request.json()
+            json_data =  await request.json(loads=_json_loads)
             if "clear" in json_data:
                 if json_data["clear"]:
                     self.prompt_queue.wipe_queue()
@@ -1160,8 +1190,8 @@ class PromptServer():
         @routes.post("/interrupt")
         async def post_interrupt(request):
             try:
-                json_data = await request.json()
-            except json.JSONDecodeError:
+                json_data = await request.json(loads=_json_loads)
+            except _JSONDecodeError:
                 json_data = {}
 
             # Check if a specific prompt_id was provided for targeted interruption
@@ -1191,7 +1221,7 @@ class PromptServer():
 
         @routes.post("/free")
         async def post_free(request):
-            json_data = await request.json()
+            json_data = await request.json(loads=_json_loads)
             unload_models = json_data.get("unload_models", False)
             free_memory = json_data.get("free_memory", False)
             if unload_models:
@@ -1202,7 +1232,7 @@ class PromptServer():
 
         @routes.post("/history")
         async def post_history(request):
-            json_data =  await request.json()
+            json_data =  await request.json(loads=_json_loads)
             if "clear" in json_data:
                 if json_data["clear"]:
                     self.prompt_queue.wipe_history()
@@ -1352,8 +1382,7 @@ class PromptServer():
         metadata["image_type"] = mimetype
 
         # Serialize metadata as JSON
-        import json
-        metadata_json = json.dumps(metadata).encode('utf-8')
+        metadata_json = _json_dumps_bytes(metadata)
         metadata_length = len(metadata_json)
 
         # Prepare image data
@@ -1380,14 +1409,14 @@ class PromptServer():
             await send_socket_catch_exception(self.sockets[sid].send_bytes, message)
 
     async def send_json(self, event, data, sid=None):
-        message = {"type": event, "data": data}
+        message = _json_dumps({"type": event, "data": data})
 
         if sid is None:
             sockets = list(self.sockets.values())
             for ws in sockets:
-                await send_socket_catch_exception(ws.send_json, message)
+                await send_socket_catch_exception(ws.send_str, message)
         elif sid in self.sockets:
-            await send_socket_catch_exception(self.sockets[sid].send_json, message)
+            await send_socket_catch_exception(self.sockets[sid].send_str, message)
 
     def send_sync(self, event, data, sid=None):
         self.loop.call_soon_threadsafe(

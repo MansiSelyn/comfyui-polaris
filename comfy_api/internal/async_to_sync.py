@@ -389,7 +389,7 @@ class AsyncToSyncConverter:
         if type_tracker:
             type_tracker.track_type(annotation)
 
-        # Try using typing.get_origin/get_args for Python 3.8+
+        # Use typing.get_origin/get_args to decompose the annotation
         try:
             origin = get_origin(annotation)
             args = get_args(annotation)

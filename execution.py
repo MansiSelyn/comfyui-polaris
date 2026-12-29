@@ -18,7 +18,10 @@ import comfy.memory_management
 import comfy.model_management
 import comfy.model_patcher
 import comfy.model_prefetch
-import comfy_aimdo.model_vbar
+try:
+    import comfy_aimdo.model_vbar
+except ImportError:
+    comfy_aimdo = None
 from comfy.internal_logging import detail
 
 from latent_preview import set_preview_method
