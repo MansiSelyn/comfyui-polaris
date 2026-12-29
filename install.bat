@@ -193,22 +193,15 @@ if not exist "%ALUP_7Z%" (
 ) else (
     for %%A in ("%DL%\rocm-alup\rocblas.dll") do if %%~zA LSS 1000000 rd /s /q "%DL%\rocm-alup" >nul 2>nul
     if not exist "%DL%\rocm-alup\rocblas.dll" (
-        where 7z >nul 2>nul
-        if not errorlevel 1 (
-            7z x -y -o"%DL%\rocm-alup" "%ALUP_7Z%" >nul 2>nul
-        ) else (
-            if exist "%ProgramFiles%\7-Zip\7z.exe" (
-                "%ProgramFiles%\7-Zip\7z.exe" x -y -o"%DL%\rocm-alup" "%ALUP_7Z%" >nul 2>nul
-            ) else (
-                %PYEXE% scripts\extract_amd_hip.py "%ALUP_7Z%" "%DL%\rocm-alup" >nul 2>nul
-            )
-        )
+        %PYEXE% scripts\extract_amd_hip.py "%ALUP_7Z%" "%DL%\rocm-alup" >nul 2>nul
     )
-    if exist "%DL%\rocm-alup\rocblas.dll" (
+    set "ALUP_ROOT="
+    for /r "%DL%\rocm-alup" %%F in (rocblas.dll) do if not defined ALUP_ROOT set "ALUP_ROOT=%%~dpF"
+    if defined ALUP_ROOT (
         if not exist "%HIP_LOCAL%\bin\library" mkdir "%HIP_LOCAL%\bin\library"
-        copy /y "%DL%\rocm-alup\rocblas.dll" "%HIP_LOCAL%\bin\rocblas.dll" >nul
-        xcopy /e /y /q "%DL%\rocm-alup\library" "%HIP_LOCAL%\bin\library\" >nul
-        for %%F in ("%DL%\rocm-alup\*.dll") do if /I not "%%~nxF"=="rocblas.dll" copy /y "%%~fF" "%HIP_LOCAL%\bin\%%~nxF" >nul
+        copy /y "%ALUP_ROOT%rocblas.dll" "%HIP_LOCAL%\bin\rocblas.dll" >nul
+        if exist "%ALUP_ROOT%library" xcopy /e /y /q "%ALUP_ROOT%library" "%HIP_LOCAL%\bin\library\" >nul
+        for %%F in ("%ALUP_ROOT%*.dll") do if /I not "%%~nxF"=="rocblas.dll" copy /y "%%~fF" "%HIP_LOCAL%\bin\%%~nxF" >nul
         echo     gfx803 rocBLAS pack deployed to %HIP_LOCAL%\bin project-only
     ) else (
         del /f /q "%ALUP_7Z%" >nul 2>nul
