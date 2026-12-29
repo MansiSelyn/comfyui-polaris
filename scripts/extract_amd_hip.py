@@ -297,6 +297,7 @@ def extract(path, dest, wanted_names=None):
     f, streams, nfiles, props = open_7z(path)
     names = props[0x11][1:].decode("utf-16le").split("\x00")[:nfiles]
     empty_stream = props.get(0x0E)
+    is_dir = props.get(0x03)  # kIsDir: boolean vector, bit i = file i is a directory
     sub_sizes = streams["sub_sizes"]
     folders = streams["folders"]
 
@@ -310,8 +311,12 @@ def extract(path, dest, wanted_names=None):
     targets = {}
     idx = 0
     for i, name in enumerate(names):
+        dir_flag = name.endswith("/")
+        if is_dir is not None:
+            dir_flag = dir_flag or bool(bit(is_dir, i))
         if empty_stream is None or not bit(empty_stream, i):
-            if wanted_names is None or name in wanted_names:
+            # Has a stream: consumes one substream index.
+            if not dir_flag and (wanted_names is None or name in wanted_names):
                 for fi, (lo, hi) in enumerate(folder_bounds):
                     if lo <= idx < hi:
                         targets.setdefault(fi, []).append((idx - lo, name))
@@ -325,10 +330,17 @@ def extract(path, dest, wanted_names=None):
         for local_idx, name in items:
             start = sum(sizes[:local_idx])
             content = folder_data[start:start + sizes[local_idx]]
-            if has_bcj and content:
+            if not content:
+                continue  # directory entry with a zero-length stream
+            if has_bcj:
                 content = bcj_x86(content, start)
             out_path = os.path.join(dest, name.replace("/", os.sep))
-            os.makedirs(os.path.dirname(out_path), exist_ok=True)
+            if os.path.isdir(out_path):
+                continue
+            parent = os.path.dirname(out_path)
+            if os.path.isfile(parent):
+                os.remove(parent)
+            os.makedirs(parent, exist_ok=True)
             with open(out_path, "wb") as out:
                 out.write(content)
             extracted.append(out_path)

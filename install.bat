@@ -114,7 +114,8 @@ set "ALUP_7Z=%DL%\alup-gfx803.7z"
 
 rem ---- ZLUDA CUDA shims (windows-rocm5, from lshqqytiger/ZLUDA releases) ----
 if not exist "%ZL_ZIP%" (
-    curl.exe --ssl-no-revoke -sL -o "%ZL_ZIP%" "https://github.com/lshqqytiger/ZLUDA/releases/download/rel.854c58e1565c3597e17046d7cc2b1eab96fcdf55/ZLUDA-windows-rocm5-amd64.zip" >nul 2>nul
+    curl.exe --ssl-no-revoke -fLsS -o "%ZL_ZIP%" "https://github.com/lshqqytiger/ZLUDA/releases/download/rel.854c58e1565c3597e17046d7cc2b1eab96fcdf55/ZLUDA-windows-rocm5-amd64.zip" >nul 2>nul
+    if errorlevel 1 if exist "%ZL_ZIP%" del /f /q "%ZL_ZIP%" >nul 2>nul
 )
 if not exist "%ZL_ZIP%" (
     echo     WARNING: ZLUDA download failed - shims NOT deployed.
@@ -130,7 +131,8 @@ if not exist "%ZL_ZIP%" (
             copy /y "%DL%\zluda\nvrtc.dll"    ".venv-zluda\Lib\site-packages\torch\lib\nvrtc64_112_0.dll" >nul
             echo     ZLUDA shims deployed to .venv-zluda\torch\lib
         ) else (
-            echo     WARNING: ZLUDA extract failed - shims NOT deployed.
+            del /f /q "%ZL_ZIP%" >nul 2>nul
+            echo     WARNING: ZLUDA extract failed - shims NOT deployed. Delete %DL%\zluda and re-run to retry.
         )
     ) else (
         echo     WARNING: .venv-zluda\torch\lib not found - ZLUDA shims NOT deployed.
@@ -148,7 +150,8 @@ if not exist "%HIP_LOCAL%\bin\rocblas.dll" (
         echo     WARNING: AMD_HIP_EXE_URL not set - cannot download AMD HIP package.
     ) else (
         echo     Downloading AMD HIP package...
-        curl.exe --ssl-no-revoke -L -o "%DL%\AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe" "%AMD_HIP_EXE_URL%" >nul 2>nul
+        curl.exe --ssl-no-revoke -fLsS -o "%DL%\AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe" "%AMD_HIP_EXE_URL%" >nul 2>nul
+        if errorlevel 1 if exist "%DL%\AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe" del /f /q "%DL%\AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe" >nul 2>nul
         if exist "%DL%\AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe" (
             echo     Extracting AMD HIP package...
             %PYEXE% scripts\extract_amd_hip.py "%DL%\AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe" "%DL%\amd-extracted" "Packages/Apps/ROCmSDKPackages/LibrariesRuntime/ROCm_Libs_RT.msi" "Packages/Drivers/Display/WT6A_INF/AMDOCL/amdhip64.dll" "Packages/Drivers/Display/WT6A_INF/AMDOCL/amd_comgr.dll" >nul 2>nul
@@ -161,8 +164,12 @@ if not exist "%HIP_LOCAL%\bin\rocblas.dll" (
             )
             if exist "%DL%\amd-extracted\Packages\Apps\ROCmSDKPackages\LibrariesRuntime\ROCm_Libs_RT.msi" (
                 msiexec /a "%DL%\amd-extracted\Packages\Apps\ROCmSDKPackages\LibrariesRuntime\ROCm_Libs_RT.msi" /qn TARGETDIR="%DL%\rocm-libs" >nul 2>nul
-                for /r "%DL%\rocm-libs" %%F in (rocblas.dll) do xcopy /e /y /q "%%~dpF*" "%HIP_LOCAL%\bin\" >nul
-                echo     ROCm math libs deployed to %HIP_LOCAL%\bin project-only
+                for /r "%DL%\rocm-libs" %%F in (rocblas.dll) do if exist "%%~fF" xcopy /e /y /q "%%~dpF*" "%HIP_LOCAL%\bin\" >nul 2>nul
+                if exist "%HIP_LOCAL%\bin\rocblas.dll" (
+                    echo     ROCm math libs deployed to %HIP_LOCAL%\bin project-only
+                ) else (
+                    echo     WARNING: ROCm math libs extract failed - rocblas.dll not deployed.
+                )
             ) else (
                 echo     WARNING: ROCm_Libs_RT.msi not found in AMD package.
             )
@@ -176,7 +183,8 @@ if not exist "%HIP_LOCAL%\bin\rocblas.dll" (
 
 rem ---- gfx803 rocBLAS pack (from advanced-lvl-up releases) ----
 if not exist "%ALUP_7Z%" (
-    curl.exe --ssl-no-revoke -sL -o "%ALUP_7Z%" "https://github.com/advanced-lvl-up/Rx470-Vega10-Rx580-gfx803-gfx900-fix-AMD-GPU/releases/download/v1.0.0/rocm.gfx800-gfx900-for.hip.sdk.5.7.1-and-6.2.4.7z" >nul 2>nul
+    curl.exe --ssl-no-revoke -fLsS -o "%ALUP_7Z%" "https://github.com/advanced-lvl-up/Rx470-Vega10-Rx580-gfx803-gfx900-fix-AMD-GPU/releases/download/v1.0.0/rocm.gfx800-gfx900-for.hip.sdk.5.7.1-and-6.2.4.7z" >nul 2>nul
+    if errorlevel 1 if exist "%ALUP_7Z%" del /f /q "%ALUP_7Z%" >nul 2>nul
 )
 if not exist "%ALUP_7Z%" (
     echo     WARNING: gfx803 rocBLAS pack download failed - NOT deployed.
@@ -191,7 +199,9 @@ if not exist "%ALUP_7Z%" (
         for %%F in ("%DL%\rocm-alup\*.dll") do if /I not "%%~nxF"=="rocblas.dll" copy /y "%%~fF" "%HIP_LOCAL%\bin\%%~nxF" >nul
         echo     gfx803 rocBLAS pack deployed to %HIP_LOCAL%\bin project-only
     ) else (
-        echo     WARNING: gfx803 rocBLAS pack extract failed - NOT deployed.
+        del /f /q "%ALUP_7Z%" >nul 2>nul
+        if exist "%DL%\rocm-alup" rd /s /q "%DL%\rocm-alup" >nul 2>nul
+        echo     WARNING: gfx803 rocBLAS pack extract failed - NOT deployed. Re-run install.bat to retry download.
     )
 )
 echo.
