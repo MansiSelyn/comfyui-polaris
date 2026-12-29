@@ -54,8 +54,6 @@ Requirements:
 - Windows
 - An AMD Polaris GPU (RX 4xx / 5xx)
 - Python 3.10-3.12 ([python.org](https://www.python.org/downloads/))
-  - numpy 2.x needs Python 3.10+, and newer Python versions are not
-    supported by one of the backends
 
 Steps:
 
