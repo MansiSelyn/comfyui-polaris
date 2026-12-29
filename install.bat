@@ -109,13 +109,13 @@ echo.
 echo [4/5] ZLUDA runtime download + deploy
 set "DL=%TEMP%\comfyui-polaris"
 if not exist "%DL%" mkdir "%DL%"
-set "ZL_ZIP=%DL%\zluda.zip"
+set "ZL_ZIP=%DL%\zluda-3.9.6.zip"
 set "ALUP_7Z=%DL%\alup-gfx803.7z"
 set "SZR=%DL%\7zr.exe"
 
 rem ---- ZLUDA CUDA shims (windows-rocm5, from lshqqytiger/ZLUDA releases) ----
 if not exist "%ZL_ZIP%" (
-    curl.exe --ssl-no-revoke -sL -o "%ZL_ZIP%" "https://github.com/lshqqytiger/ZLUDA/releases/download/rel.5e717459179dc272b7d7d23391f0fad66c7459cf/ZLUDA-windows-rocm5-amd64.zip" >nul 2>nul
+    curl.exe --ssl-no-revoke -sL -o "%ZL_ZIP%" "https://github.com/lshqqytiger/ZLUDA/releases/download/rel.854c58e1565c3597e17046d7cc2b1eab96fcdf55/ZLUDA-windows-rocm5-amd64.zip" >nul 2>nul
 )
 if not exist "%ZL_ZIP%" (
     echo     WARNING: ZLUDA download failed - shims NOT deployed.
@@ -199,9 +199,10 @@ echo.
 
 echo [5/5] Precompiling bytecode
 if exist ".venv\Scripts\python.exe" (
-    ".venv\Scripts\python.exe" -m compileall -q comfy comfy_extras comfy_execution app api_server >nul 2>nul
-) else if exist ".venv-zluda\Scripts\python.exe" (
-    ".venv-zluda\Scripts\python.exe" -m compileall -q comfy comfy_extras comfy_execution app api_server >nul 2>nul
+    ".venv\Scripts\python.exe" -m compileall -q -j 0 comfy comfy_extras comfy_execution app api_server utils comfy_api >nul 2>nul
+)
+if exist ".venv-zluda\Scripts\python.exe" (
+    ".venv-zluda\Scripts\python.exe" -m compileall -q -j 0 comfy comfy_extras comfy_execution app api_server utils comfy_api >nul 2>nul
 )
 echo.
 

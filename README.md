@@ -94,6 +94,8 @@ Notes for typical usage:
   image encode/decode step to the CPU (sampling still runs on the GPU), which
   avoids a graphics-memory bug on Polaris.
 - If you run out of graphics memory, add `--lowvram`.
+- Pass `--disable-api-nodes` if you don't use the built-in cloud API nodes; it
+  skips loading them, so startup is faster.
 - SD 1.5-class models work well. Some very new model families require NVIDIA-only
   libraries and will show a clear error instead of working.
 

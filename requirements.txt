@@ -77,7 +77,7 @@ comfy-angle
 # torch 2.4.1+cu118 is required by this fork (comfy/utils.py uses
 # torch.serialization.add_safe_globals, added in torch 2.4.0) and matches the
 # DirectML venv's torch version. It also still ships the cu118 DLL names
-# (cublas64_11.dll / cusparse64_11.dll / nvrtc64_112_0.dll) that the ZLUDA 3.9.5
+# (cublas64_11.dll / cusparse64_11.dll / nvrtc64_112_0.dll) that the ZLUDA 3.9.6
 # windows-rocm5 shims replace. Newer torch drops cu118 builds.
 #
 # ZLUDA prerequisites outside this file:
@@ -87,7 +87,8 @@ comfy-angle
 #   - The gfx803 ROCmLibs rocBLAS pack (rocblas.dll + library/ from the
 #     downloaded alup-gfx803 archive) is placed in hip\bin for Polaris kernels.
 #   - ZLUDA windows-rocm5 DLLs are copied into .venv-zluda\torch\lib so torch
-#     loads the CUDA shims instead of the real NVIDIA DLLs.
+#     loads the CUDA shims instead of the real NVIDIA DLLs. v3.9.6 adds
+#     ZLUDA_CACHE_DIR support; main.py pins it to a local zluda_cache\ folder.
 #     install.bat downloads and deploys these; it warns if a download fails.
 #
 # Do NOT add torch-directml here. comfy-kitchen is intentionally left out (its

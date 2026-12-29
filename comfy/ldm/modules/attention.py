@@ -330,6 +330,16 @@ def attention_sub_quad(query, key, value, heads, mask=None, attn_precision=None,
             bs = mask.shape[0]
         mask = mask.reshape(bs, -1, mask.shape[-2], mask.shape[-1]).expand(b, heads, -1, -1).reshape(-1, mask.shape[-2], mask.shape[-1])
 
+    if not key.is_contiguous():
+        # b == 1 leaves this [b*h, d, s] key a strided view; .contiguous() gathers
+        # byte-by-byte (slow on AMD gfx) while bmm copies the same bytes through the
+        # GEMM path (upstream 2abd259: 13.1ms -> 1.6ms for a 4608-token key on gfx1030).
+        if key.is_cuda:
+            identity = torch.eye(key.shape[1], dtype=key.dtype, device=key.device).expand(key.shape[0], key.shape[1], key.shape[1])
+            key = torch.bmm(identity, key)
+        else:
+            key = key.contiguous()
+
     hidden_states = efficient_dot_product_attention(
         query,
         key,

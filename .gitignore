@@ -14,6 +14,7 @@ extra_model_paths.yaml
 venv*/
 .venv/
 /hip/
+/zluda_cache/
 /web/extensions/*
 !/web/extensions/logging.js.example
 !/web/extensions/core/

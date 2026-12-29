@@ -2,13 +2,16 @@
 # current one can't provide it. ZLUDA's shims load the HIP runtime from a local
 # hip\bin folder (or HIP_PATH, if set), so it is put on PATH before torch imports.
 import os as _os
+import subprocess as _subprocess
 import sys as _sys
 
 
 def _relaunch(_venv_dir):
     _target = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), _venv_dir, "Scripts", "python.exe")
     if _os.path.exists(_target) and _os.path.abspath(_sys.executable).lower() != _os.path.abspath(_target).lower():
-        _os.execv(_target, [_target] + _sys.argv)
+        # os.execv routes through the C runtime, which does not quote argv elements
+        # on Windows; subprocess quotes properly so spaces in the install path survive.
+        _sys.exit(_subprocess.call([_target] + _sys.argv))
 
 
 if "--zluda" not in _sys.argv and "--directml" not in _sys.argv:
@@ -23,7 +26,11 @@ if "--zluda" not in _sys.argv and "--directml" not in _sys.argv:
         pass
 
 if "--zluda" in _sys.argv:
-    _hip_path = _os.environ.get("HIP_PATH", "").strip().strip('"').rstrip("\\/") or _os.path.join(_os.path.dirname(__file__), "hip")
+    # The local hip\ runtime installed by install.bat wins; a stale system HIP_PATH
+    # (e.g. a newer HIP SDK) is only a fallback when the local runtime is missing.
+    _hip_path = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "hip")
+    if not _os.path.isdir(_os.path.join(_hip_path, "bin")):
+        _hip_path = _os.environ.get("HIP_PATH", "").strip().strip('"').rstrip("\\/")
     _hip_bin = _os.path.join(_hip_path, "bin")
     if _os.path.isdir(_hip_bin) and _hip_bin.lower() not in _os.environ.get("Path", "").lower():
         _os.environ["Path"] = _hip_bin + ";" + _os.environ.get("Path", "")
@@ -117,7 +124,9 @@ if os.name == "nt":
     os.environ['MIMALLOC_PURGE_DELAY'] = '0'
 
 if __name__ == "__main__":
-    os.environ['TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL'] = '1'
+    if not (args.zluda or args.directml is not None):
+        # AOTriton is a ROCm flash-attention path; it does nothing under ZLUDA or DirectML.
+        os.environ['TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL'] = '1'
     if args.default_device is not None:
         default_dev = args.default_device
         devices = list(range(32))
@@ -422,19 +431,25 @@ def prompt_worker(q, server_instance):
         flags = q.get_flags()
         free_memory = flags.get("free_memory", False)
 
+        forced_gc = False
         if flags.get("unload_models", free_memory):
             comfy.model_management.unload_all_models()
             need_gc = True
             last_gc_collect = 0
+            forced_gc = True
 
         if free_memory:
             e.reset()
             need_gc = True
             last_gc_collect = 0
+            forced_gc = True
 
         if need_gc:
             current_time = time.perf_counter()
-            if (current_time - last_gc_collect) > gc_collect_interval:
+            # One collection per drained batch, not one per image: gc.collect() plus
+            # soft_empty_cache() between queued prompts dumps the allocator, so the
+            # next image re-requests its VRAM. Explicit /free requests still run immediately.
+            if (current_time - last_gc_collect) > gc_collect_interval and (forced_gc or q.get_tasks_remaining() == 0):
                 gc.collect()
                 comfy.model_management.soft_empty_cache()
                 last_gc_collect = current_time
