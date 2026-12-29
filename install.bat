@@ -163,12 +163,14 @@ if not exist "%HIP_LOCAL%\bin\rocblas.dll" (
                 echo     WARNING: AMD HIP package extract failed or layout changed.
             )
             if exist "%DL%\amd-extracted\Packages\Apps\ROCmSDKPackages\LibrariesRuntime\ROCm_Libs_RT.msi" (
-                msiexec /a "%DL%\amd-extracted\Packages\Apps\ROCmSDKPackages\LibrariesRuntime\ROCm_Libs_RT.msi" /qn TARGETDIR="%DL%\rocm-libs" /l*v "%DL%\rocm-msi.log"
+                if not exist "%DL%\rocm-libs" mkdir "%DL%\rocm-libs"
+                start "" /wait msiexec.exe /a "%DL%\amd-extracted\Packages\Apps\ROCmSDKPackages\LibrariesRuntime\ROCm_Libs_RT.msi" /qn TARGETDIR="%DL%\rocm-libs" /l*v! "%ROOT%rocm-msi.log"
+                if errorlevel 1 echo     WARNING: msiexec ROCm libs extract failed - see %ROOT%rocm-msi.log
                 for /r "%DL%\rocm-libs" %%F in (rocblas.dll) do if exist "%%~fF" xcopy /e /y /q "%%~dpF*" "%HIP_LOCAL%\bin\" >nul 2>nul
                 if exist "%HIP_LOCAL%\bin\rocblas.dll" (
                     echo     ROCm math libs deployed to %HIP_LOCAL%\bin project-only
                 ) else (
-                    echo     WARNING: ROCm math libs extract failed - rocblas.dll not deployed. See %DL%\rocm-msi.log
+                    echo     WARNING: ROCm math libs extract failed - rocblas.dll not deployed. See %ROOT%rocm-msi.log
                 )
             ) else (
                 echo     WARNING: ROCm_Libs_RT.msi not found in AMD package.
@@ -189,8 +191,18 @@ if not exist "%ALUP_7Z%" (
 if not exist "%ALUP_7Z%" (
     echo     WARNING: gfx803 rocBLAS pack download failed - NOT deployed.
 ) else (
+    for %%A in ("%DL%\rocm-alup\rocblas.dll") do if %%~zA LSS 1000000 rd /s /q "%DL%\rocm-alup" >nul 2>nul
     if not exist "%DL%\rocm-alup\rocblas.dll" (
-        %PYEXE% scripts\extract_amd_hip.py "%ALUP_7Z%" "%DL%\rocm-alup" >nul 2>nul
+        where 7z >nul 2>nul
+        if not errorlevel 1 (
+            7z x -y -o"%DL%\rocm-alup" "%ALUP_7Z%" >nul 2>nul
+        ) else (
+            if exist "%ProgramFiles%\7-Zip\7z.exe" (
+                "%ProgramFiles%\7-Zip\7z.exe" x -y -o"%DL%\rocm-alup" "%ALUP_7Z%" >nul 2>nul
+            ) else (
+                %PYEXE% scripts\extract_amd_hip.py "%ALUP_7Z%" "%DL%\rocm-alup" >nul 2>nul
+            )
+        )
     )
     if exist "%DL%\rocm-alup\rocblas.dll" (
         if not exist "%HIP_LOCAL%\bin\library" mkdir "%HIP_LOCAL%\bin\library"
