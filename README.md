@@ -77,10 +77,10 @@ Put your models in `models\checkpoints` (Stable Diffusion checkpoints) and
 python main.py --directml
 ```
 
-or, for the faster ZLUDA backend:
+or, for the ZLUDA backend (for now, image generation needs these flags):
 
 ```powershell
-python main.py --zluda
+python main.py --zluda --cpu-vae --disable-async-offload --disable-pinned-memory
 ```
 
 Then open the URL printed in the console (usually http://127.0.0.1:8188) in your
@@ -102,7 +102,7 @@ Notes for typical usage:
 Verified on an 8 GB RX 570:
 
 - DirectML: stable diffusion 1.5, 512x512 images, GPU sampling with `--cpu-vae`.
-- ZLUDA: same workload end-to-end, roughly twice as fast when it works.
+- ZLUDA: for now, image generation is only possible with `--cpu-vae --disable-async-offload --disable-pinned-memory` (gfx803 workaround).
 
 Known rough edges (the experiment in action):
 
