@@ -38,6 +38,11 @@ if "--zluda" in _sys.argv:
         _os.environ["ZLUDA_CACHE_DIR"] = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "zluda_cache")
     _os.makedirs(_os.environ["ZLUDA_CACHE_DIR"], exist_ok=True)
     _relaunch(".venv-zluda")
+    # Preload the project's amdhip64.dll so ZLUDA/torch uses it instead of a system copy.
+    _hip_dll = _os.path.join(_hip_bin, "amdhip64.dll")
+    if _os.path.exists(_hip_dll):
+        import ctypes as _ctypes
+        _ctypes.WinDLL(_hip_dll)
 elif "--directml" in _sys.argv:
     _relaunch(".venv")
 
