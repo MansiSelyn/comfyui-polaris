@@ -164,13 +164,13 @@ if not exist "%HIP_LOCAL%\bin\rocblas.dll" (
             )
             if exist "%DL%\amd-extracted\Packages\Apps\ROCmSDKPackages\LibrariesRuntime\ROCm_Libs_RT.msi" (
                 if not exist "%DL%\rocm-libs" mkdir "%DL%\rocm-libs"
-                start "" /wait msiexec.exe /a "%DL%\amd-extracted\Packages\Apps\ROCmSDKPackages\LibrariesRuntime\ROCm_Libs_RT.msi" /qn TARGETDIR="%DL%\rocm-libs" /l*v! "%ROOT%rocm-msi.log"
-                if errorlevel 1 echo     WARNING: msiexec ROCm libs extract failed - see %ROOT%rocm-msi.log
+                %PYEXE% scripts\extract_msi.py "%DL%\amd-extracted\Packages\Apps\ROCmSDKPackages\LibrariesRuntime\ROCm_Libs_RT.msi" "%DL%\rocm-libs" >nul 2>nul
+                if errorlevel 1 echo     WARNING: ROCm libs extract failed.
                 for /r "%DL%\rocm-libs" %%F in (rocblas.dll) do if exist "%%~fF" xcopy /e /y /q "%%~dpF*" "%HIP_LOCAL%\bin\" >nul 2>nul
                 if exist "%HIP_LOCAL%\bin\rocblas.dll" (
                     echo     ROCm math libs deployed to %HIP_LOCAL%\bin project-only
                 ) else (
-                    echo     WARNING: ROCm math libs extract failed - rocblas.dll not deployed. See %ROOT%rocm-msi.log
+                    echo     WARNING: ROCm math libs extract failed - rocblas.dll not deployed.
                 )
             ) else (
                 echo     WARNING: ROCm_Libs_RT.msi not found in AMD package.
