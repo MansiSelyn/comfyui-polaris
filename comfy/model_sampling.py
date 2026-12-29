@@ -196,15 +196,15 @@ class ModelSamplingDiscrete(torch.nn.Module):
         return self.sigmas[-1]
 
     def timestep(self, sigma):
-        # TEMPORARY ZLUDA/gfx803 workaround: keep tiny sigma math on CPU to avoid a fake async "CUDA OOM" on ZLUDA.
+        # TEMPORARY ZLUDA/gfx803 workaround: keep tiny sigma math on CPU to avoid fake async "CUDA OOM" on ZLUDA.
         # Remove when ZLUDA/HIP no longer misreports this op on gfx803.
         log_sigmas = self.log_sigmas.detach().cpu()
         log_sigma = sigma.detach().cpu().log()
         dists = log_sigma - log_sigmas[:, None]
-        return dists.abs().argmin(dim=0).view(sigma.shape).to(sigma.device)
+        return dists.abs().argmin(dim=0).view(sigma.shape)
 
     def sigma(self, timestep):
-        # TEMPORARY ZLUDA/gfx803 workaround: keep tiny sigma math on CPU to avoid a fake async "CUDA OOM" on ZLUDA.
+        # TEMPORARY ZLUDA/gfx803 workaround: keep tiny sigma math on CPU to avoid fake async "CUDA OOM" on ZLUDA.
         # Remove when ZLUDA/HIP no longer misreports this op on gfx803.
         t = torch.clamp(timestep.detach().float().cpu(), min=0, max=(len(self.sigmas) - 1))
         low_idx = t.floor().long()
@@ -212,7 +212,7 @@ class ModelSamplingDiscrete(torch.nn.Module):
         w = t.frac()
         log_sigmas = self.log_sigmas.detach().cpu()
         log_sigma = (1 - w) * log_sigmas[low_idx] + w * log_sigmas[high_idx]
-        return log_sigma.exp().to(timestep.device)
+        return log_sigma.exp()
 
     def percent_to_sigma(self, percent):
         if percent <= 0.0:
