@@ -111,7 +111,6 @@ set "DL=%TEMP%\comfyui-polaris"
 if not exist "%DL%" mkdir "%DL%"
 set "ZL_ZIP=%DL%\zluda-3.9.6.zip"
 set "ALUP_7Z=%DL%\alup-gfx803.7z"
-set "SZR=%DL%\7zr.exe"
 
 rem ---- ZLUDA CUDA shims (windows-rocm5, from lshqqytiger/ZLUDA releases) ----
 if not exist "%ZL_ZIP%" (
@@ -142,9 +141,9 @@ rem ---- ROCm/HIP runtime (local, project-only; no AMD installer) ----
 set "HIP_LOCAL=%ROOT%hip"
 if not exist "%HIP_LOCAL%\bin" mkdir "%HIP_LOCAL%\bin"
 
-rem base HIP DLLs from AMD package (download, extract, delete exe)
+rem ROCm math libs from AMD package (download, extract, delete exe)
 set "AMD_HIP_EXE_URL=https://download.amd.com/developer/eula/rocm-hub/AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe"
-if not exist "%HIP_LOCAL%\bin\amdhip64.dll" (
+if not exist "%HIP_LOCAL%\bin\rocblas.dll" (
     if not defined AMD_HIP_EXE_URL (
         echo     WARNING: AMD_HIP_EXE_URL not set - cannot download AMD HIP package.
     ) else (
@@ -152,15 +151,20 @@ if not exist "%HIP_LOCAL%\bin\amdhip64.dll" (
         curl.exe --ssl-no-revoke -L -o "%DL%\AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe" "%AMD_HIP_EXE_URL%" >nul 2>nul
         if exist "%DL%\AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe" (
             echo     Extracting AMD HIP package...
-            if exist "%ProgramFiles%\7-Zip\7z.exe" "%ProgramFiles%\7-Zip\7z.exe" x "%DL%\AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe" "-o%DL%\amd-extracted" -y >nul 2>nul
-            if not exist "%DL%\amd-extracted\Packages" if exist "%ProgramFiles(x86)%\7-Zip\7z.exe" "%ProgramFiles(x86)%\7-Zip\7z.exe" x "%DL%\AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe" "-o%DL%\amd-extracted" -y >nul 2>nul
-            if not exist "%DL%\amd-extracted\Packages" if exist "%SZR%" "%SZR%" x "%DL%\AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe" "-o%DL%\amd-extracted" -y >nul 2>nul
+            %PYEXE% scripts\extract_amd_hip.py "%DL%\AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe" "%DL%\amd-extracted" "Packages/Apps/ROCmSDKPackages/LibrariesRuntime/ROCm_Libs_RT.msi" "Packages/Drivers/Display/WT6A_INF/AMDOCL/amdhip64.dll" "Packages/Drivers/Display/WT6A_INF/AMDOCL/amd_comgr.dll" >nul 2>nul
             if exist "%DL%\amd-extracted\Packages\Drivers\Display\WT6A_INF\AMDOCL\amdhip64.dll" (
-                for %%F in ("%DL%\amd-extracted\Packages\Drivers\Display\WT6A_INF\AMDOCL\amdhip64*.dll") do copy /y "%%~fF" "%HIP_LOCAL%\bin\%%~nxF" >nul
-                for %%F in ("%DL%\amd-extracted\Packages\Drivers\Display\WT6A_INF\AMDOCL\amd_comgr*.dll") do copy /y "%%~fF" "%HIP_LOCAL%\bin\%%~nxF" >nul
+                copy /y "%DL%\amd-extracted\Packages\Drivers\Display\WT6A_INF\AMDOCL\amdhip64.dll" "%HIP_LOCAL%\bin\amdhip64.dll" >nul
+                copy /y "%DL%\amd-extracted\Packages\Drivers\Display\WT6A_INF\AMDOCL\amd_comgr.dll" "%HIP_LOCAL%\bin\amd_comgr.dll" >nul
                 echo     HIP runtime DLLs deployed to %HIP_LOCAL%\bin (project-only)
             ) else (
                 echo     WARNING: AMD HIP package extract failed or layout changed.
+            )
+            if exist "%DL%\amd-extracted\Packages\Apps\ROCmSDKPackages\LibrariesRuntime\ROCm_Libs_RT.msi" (
+                msiexec /a "%DL%\amd-extracted\Packages\Apps\ROCmSDKPackages\LibrariesRuntime\ROCm_Libs_RT.msi" /qn TARGETDIR="%DL%\rocm-libs" >nul 2>nul
+                for /r "%DL%\rocm-libs" %%F in (rocblas.dll) do xcopy /e /y /q "%%~dpF*" "%HIP_LOCAL%\bin\" >nul
+                echo     ROCm math libs deployed to %HIP_LOCAL%\bin (project-only)
+            ) else (
+                echo     WARNING: ROCm_Libs_RT.msi not found in AMD package.
             )
             del /f /q "%DL%\AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe" >nul 2>nul
             echo     Deleted AMD package exe.
@@ -174,16 +178,11 @@ rem ---- gfx803 rocBLAS pack (from advanced-lvl-up releases) ----
 if not exist "%ALUP_7Z%" (
     curl.exe --ssl-no-revoke -sL -o "%ALUP_7Z%" "https://github.com/advanced-lvl-up/Rx470-Vega10-Rx580-gfx803-gfx900-fix-AMD-GPU/releases/download/v1.0.0/rocm.gfx800-gfx900-for.hip.sdk.5.7.1-and-6.2.4.7z" >nul 2>nul
 )
-if not exist "%SZR%" (
-    curl.exe --ssl-no-revoke -sL -o "%SZR%" "https://www.7-zip.org/a/7zr.exe" >nul 2>nul
-)
 if not exist "%ALUP_7Z%" (
     echo     WARNING: gfx803 rocBLAS pack download failed - NOT deployed.
-) else if not exist "%SZR%" (
-    echo     WARNING: 7zr.exe download failed - gfx803 rocBLAS pack NOT deployed.
 ) else (
     if not exist "%DL%\rocm-alup\rocblas.dll" (
-        "%SZR%" x "%ALUP_7Z%" "-o%DL%\rocm-alup" -y >nul 2>nul
+        %PYEXE% scripts\extract_amd_hip.py "%ALUP_7Z%" "%DL%\rocm-alup" >nul 2>nul
     )
     if exist "%DL%\rocm-alup\rocblas.dll" (
         if not exist "%HIP_LOCAL%\bin\library" mkdir "%HIP_LOCAL%\bin\library"
