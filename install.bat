@@ -155,14 +155,14 @@ if not exist "%HIP_LOCAL%\bin\rocblas.dll" (
             if exist "%DL%\amd-extracted\Packages\Drivers\Display\WT6A_INF\AMDOCL\amdhip64.dll" (
                 copy /y "%DL%\amd-extracted\Packages\Drivers\Display\WT6A_INF\AMDOCL\amdhip64.dll" "%HIP_LOCAL%\bin\amdhip64.dll" >nul
                 copy /y "%DL%\amd-extracted\Packages\Drivers\Display\WT6A_INF\AMDOCL\amd_comgr.dll" "%HIP_LOCAL%\bin\amd_comgr.dll" >nul
-                echo     HIP runtime DLLs deployed to %HIP_LOCAL%\bin (project-only)
+                echo     HIP runtime DLLs deployed to %HIP_LOCAL%\bin project-only
             ) else (
                 echo     WARNING: AMD HIP package extract failed or layout changed.
             )
             if exist "%DL%\amd-extracted\Packages\Apps\ROCmSDKPackages\LibrariesRuntime\ROCm_Libs_RT.msi" (
                 msiexec /a "%DL%\amd-extracted\Packages\Apps\ROCmSDKPackages\LibrariesRuntime\ROCm_Libs_RT.msi" /qn TARGETDIR="%DL%\rocm-libs" >nul 2>nul
                 for /r "%DL%\rocm-libs" %%F in (rocblas.dll) do xcopy /e /y /q "%%~dpF*" "%HIP_LOCAL%\bin\" >nul
-                echo     ROCm math libs deployed to %HIP_LOCAL%\bin (project-only)
+                echo     ROCm math libs deployed to %HIP_LOCAL%\bin project-only
             ) else (
                 echo     WARNING: ROCm_Libs_RT.msi not found in AMD package.
             )
@@ -189,7 +189,7 @@ if not exist "%ALUP_7Z%" (
         copy /y "%DL%\rocm-alup\rocblas.dll" "%HIP_LOCAL%\bin\rocblas.dll" >nul
         xcopy /e /y /q "%DL%\rocm-alup\library" "%HIP_LOCAL%\bin\library\" >nul
         for %%F in ("%DL%\rocm-alup\*.dll") do if /I not "%%~nxF"=="rocblas.dll" copy /y "%%~fF" "%HIP_LOCAL%\bin\%%~nxF" >nul
-        echo     gfx803 rocBLAS pack deployed to %HIP_LOCAL%\bin (project-only)
+        echo     gfx803 rocBLAS pack deployed to %HIP_LOCAL%\bin project-only
     ) else (
         echo     WARNING: gfx803 rocBLAS pack extract failed - NOT deployed.
     )
