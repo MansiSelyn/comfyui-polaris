@@ -669,15 +669,16 @@ def ddim_scheduler(model_sampling, steps):
     return torch.FloatTensor(sigs)
 
 def normal_scheduler(model_sampling, steps, sgm=False, floor=False):
+    # TEMPORARY ZLUDA/gfx803 workaround: keep scheduler endpoints on CPU to avoid fake async "CUDA OOM" on ZLUDA.
     s = model_sampling
-    start = s.timestep(s.sigma_max)
-    end = s.timestep(s.sigma_min)
+    start = float(s.timestep(s.sigma_max))
+    end = float(s.timestep(s.sigma_min))
 
     append_zero = True
     if sgm:
         timesteps = torch.linspace(start, end, steps + 1)[:-1]
     else:
-        if math.isclose(float(s.sigma(end)), 0, abs_tol=0.00001):
+        if math.isclose(float(s.sigma(torch.tensor(end))), 0, abs_tol=0.00001):
             steps += 1
             append_zero = False
         timesteps = torch.linspace(start, end, steps)

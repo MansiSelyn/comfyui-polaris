@@ -201,7 +201,7 @@ class ModelSamplingDiscrete(torch.nn.Module):
         log_sigmas = self.log_sigmas.detach().cpu()
         log_sigma = sigma.detach().cpu().log()
         dists = log_sigma - log_sigmas[:, None]
-        return dists.abs().argmin(dim=0).view(sigma.shape)
+        return dists.abs().argmin(dim=0).view(sigma.shape).to(sigma.device)
 
     def sigma(self, timestep):
         # TEMPORARY ZLUDA/gfx803 workaround: keep tiny sigma math on CPU to avoid fake async "CUDA OOM" on ZLUDA.
@@ -212,7 +212,7 @@ class ModelSamplingDiscrete(torch.nn.Module):
         w = t.frac()
         log_sigmas = self.log_sigmas.detach().cpu()
         log_sigma = (1 - w) * log_sigmas[low_idx] + w * log_sigmas[high_idx]
-        return log_sigma.exp()
+        return log_sigma.exp().to(timestep.device)
 
     def percent_to_sigma(self, percent):
         if percent <= 0.0:
