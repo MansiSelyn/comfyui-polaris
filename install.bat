@@ -187,13 +187,9 @@ rem ---- gfx803 rocBLAS libs (brknsoul ROCmLibs, HIP 5.7.1) ----
 rem The AMD 23.Q4 ROCm SDK provides a HIP-5.7 rocblas.dll but no gfx803 Tensile
 rem kernels. ROCmLibs.7z supplies rocblas.dll + TensileLibrary.dat + gfx803 kernels.
 rem ROCmLibs rocblas.dll takes priority in this project's hip\bin (no system files touched).
-if not exist "%HIP_LOCAL%\bin\library\TensileLibrary.dat" (
-    set "ROCM_LIBS_NEED=1"
-) else if not exist "%HIP_LOCAL%\bin\.rocm_libs_rocblas" (
-    set "ROCM_LIBS_NEED=1"
-) else (
-    set "ROCM_LIBS_NEED="
-)
+set "ROCM_LIBS_NEED="
+if not exist "%HIP_LOCAL%\bin\library\TensileLibrary.dat" set "ROCM_LIBS_NEED=1"
+if not exist "%HIP_LOCAL%\bin\.rocm_libs_rocblas" set "ROCM_LIBS_NEED=1"
 if defined ROCM_LIBS_NEED (
     if not exist "%ROCM_LIBS_7Z%" (
         curl.exe --ssl-no-revoke -fLsS -o "%ROCM_LIBS_7Z%" "https://github.com/brknsoul/ROCmLibs/raw/refs/heads/main/ROCmLibs.7z" >nul 2>nul
