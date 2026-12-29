@@ -110,7 +110,7 @@ echo [4/5] ZLUDA runtime download + deploy
 set "DL=%TEMP%\comfyui-polaris"
 if not exist "%DL%" mkdir "%DL%"
 set "ZL_ZIP=%DL%\zluda-3.9.6.zip"
-set "ALUP_7Z=%DL%\alup-gfx803.7z"
+set "ROCM_LIBS_7Z=%DL%\ROCmLibs.7z"
 
 rem ---- ZLUDA CUDA shims (windows-rocm5, from lshqqytiger/ZLUDA releases) ----
 if not exist "%ZL_ZIP%" (
@@ -183,31 +183,28 @@ if not exist "%HIP_LOCAL%\bin\rocblas.dll" (
     )
 )
 
-rem ---- gfx803 rocBLAS pack (from advanced-lvl-up releases) ----
-if not exist "%ALUP_7Z%" (
-    curl.exe --ssl-no-revoke -fLsS -o "%ALUP_7Z%" "https://github.com/advanced-lvl-up/Rx470-Vega10-Rx580-gfx803-gfx900-fix-AMD-GPU/releases/download/v1.0.0/rocm.gfx800-gfx900-for.hip.sdk.5.7.1-and-6.2.4.7z" >nul 2>nul
-    if errorlevel 1 if exist "%ALUP_7Z%" del /f /q "%ALUP_7Z%" >nul 2>nul
-)
-if not exist "%ALUP_7Z%" (
-    echo     WARNING: gfx803 rocBLAS pack download failed - NOT deployed.
-) else (
-    for %%A in ("%DL%\rocm-alup\rocblas.dll") do if %%~zA LSS 1000000 rd /s /q "%DL%\rocm-alup" >nul 2>nul
-    if not exist "%DL%\rocm-alup\rocblas.dll" (
-        %PYEXE% scripts\extract_amd_hip.py "%ALUP_7Z%" "%DL%\rocm-alup" >nul 2>nul
+rem ---- gfx803 rocBLAS tensile libs (brknsoul ROCmLibs, HIP 5.7.1) ----
+rem The AMD 23.Q4 ROCm SDK provides a HIP-5.7 rocblas.dll but no gfx803 Tensile
+rem kernels. ROCmLibs.7z supplies TensileLibrary.dat + the gfx803 kernel files
+rem that rocblas.dll loads; we extract only those (no rocblas.dll overwrite).
+if not exist "%HIP_LOCAL%\bin\library\TensileLibrary.dat" (
+    if not exist "%ROCM_LIBS_7Z%" (
+        curl.exe --ssl-no-revoke -fLsS -o "%ROCM_LIBS_7Z%" "https://github.com/brknsoul/ROCmLibs/raw/refs/heads/main/ROCmLibs.7z" >nul 2>nul
+        if errorlevel 1 if exist "%ROCM_LIBS_7Z%" del /f /q "%ROCM_LIBS_7Z%" >nul 2>nul
     )
-    set "ALUP_ROOT="
-    for /r "%DL%\rocm-alup" %%F in (rocblas.dll) do if not defined ALUP_ROOT set "ALUP_ROOT=%%~dpF"
-    if defined ALUP_ROOT (
-        if not exist "%HIP_LOCAL%\bin\library" mkdir "%HIP_LOCAL%\bin\library"
-        copy /y "%ALUP_ROOT%rocblas.dll" "%HIP_LOCAL%\bin\rocblas.dll" >nul
-        if exist "%ALUP_ROOT%library" xcopy /e /y /q "%ALUP_ROOT%library" "%HIP_LOCAL%\bin\library\" >nul
-        for %%F in ("%ALUP_ROOT%*.dll") do if /I not "%%~nxF"=="rocblas.dll" copy /y "%%~fF" "%HIP_LOCAL%\bin\%%~nxF" >nul
-        echo     gfx803 rocBLAS pack deployed to %HIP_LOCAL%\bin project-only
+    if not exist "%ROCM_LIBS_7Z%" (
+        echo     WARNING: ROCmLibs.7z download failed - gfx803 Tensile libs NOT deployed.
     ) else (
-        del /f /q "%ALUP_7Z%" >nul 2>nul
-        if exist "%DL%\rocm-alup" rd /s /q "%DL%\rocm-alup" >nul 2>nul
-        echo     WARNING: gfx803 rocBLAS pack extract failed - NOT deployed. Re-run install.bat to retry download.
+        %PYEXE% scripts\extract_amd_hip.py "%ROCM_LIBS_7Z%" "%HIP_LOCAL%\bin" library/TensileLibrary.dat library/TensileLibrary_gfx803.co library/Kernels.so-000-gfx803.hsaco library/TensileManifest.txt >nul 2>nul
+        if exist "%ROCM_LIBS_7Z%" del /f /q "%ROCM_LIBS_7Z%" >nul 2>nul
+        if exist "%HIP_LOCAL%\bin\library\TensileLibrary.dat" (
+            echo     gfx803 Tensile libs deployed to %HIP_LOCAL%\bin\library
+        ) else (
+            echo     WARNING: ROCmLibs.7z extract failed - gfx803 Tensile libs NOT deployed.
+        )
     )
+) else (
+    echo     gfx803 Tensile libs already present
 )
 echo.
 
