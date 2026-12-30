@@ -214,6 +214,13 @@ if not exist "%HIP_LOCAL%\bin\.alup_bundle_v2" (
     echo     gfx803 rocBLAS bundle already deployed
 )
 
+rem ---- TEMPORARY gfx803: hidden-argument width fix for amdhip64.dll ----
+rem Narrows two 8-byte hidden-arg stores to 4 bytes; script verifies offsets/bytes.
+if exist "%HIP_LOCAL%\bin\amdhip64.dll" (
+    %PYEXE% scripts\patch_amdhip64_hidden_args.py "%HIP_LOCAL%\bin\amdhip64.dll"
+    if errorlevel 1 echo     WARNING: amdhip64 hidden-arg patch not applied - unsupported DLL version?
+)
+
 echo.
 
 echo [5/5] Precompiling bytecode
