@@ -68,8 +68,8 @@ comfy-angle
 # ==== ZLUDA ====
 # ============================================================
 # Dependencies for running ComfyUI on AMD Polaris (gfx803, RX 4xx/5xx) via ZLUDA.
-# ZLUDA exposes the HIP/ROCm runtime (HIP SDK 5.7 + the gfx803 ROCmLibs rocBLAS
-# pack, downloaded and deployed by install.bat) through CUDA DLL shims, so torch
+# ZLUDA exposes the HIP/ROCm runtime (AMD 23.Q4 HIP 5.7 runtime + AMD rocBLAS,
+# plus brknsoul ROCmLibs gfx803 Tensile kernels deployed by install.bat) so torch
 # here is a normal CUDA build. Install it in its OWN venv (install.bat uses
 # .venv-zluda): a CUDA torch and torch-directml are different builds of the same
 # package and cannot share one environment.
@@ -84,8 +84,8 @@ comfy-angle
 #   - install.bat downloads/deploys a local project HIP runtime into hip\bin
 #     (no system-wide HIP SDK / HIP_PATH required; main.py falls back to HIP_PATH
 #     only if hip\bin is missing).
-#   - The gfx803 ROCmLibs rocBLAS pack (rocblas.dll + library/ from the
-#     downloaded alup-gfx803 archive) is placed in hip\bin for Polaris kernels.
+#   - AMD's rocblas.dll comes from the 23.Q4 HIP package; brknsoul ROCmLibs.7z
+#     supplies the gfx803 TensileLibrary.dat + code objects in hip\bin\library.
 #   - ZLUDA windows-rocm5 DLLs are copied into .venv-zluda\torch\lib so torch
 #     loads the CUDA shims instead of the real NVIDIA DLLs. v3.9.6 adds
 #     ZLUDA_CACHE_DIR support; main.py pins it to a local zluda_cache\ folder.

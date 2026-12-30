@@ -207,20 +207,17 @@ if not exist "%HIP_LOCAL%\bin\library\TensileLibrary.dat" (
         curl.exe --ssl-no-revoke -fLsS -o "%ROCM_LIBS_7Z%" "https://github.com/brknsoul/ROCmLibs/raw/refs/heads/main/ROCmLibs.7z" >nul 2>nul
         if errorlevel 1 if exist "%ROCM_LIBS_7Z%" del /f /q "%ROCM_LIBS_7Z%" >nul 2>nul
     )
-    if not exist "%ROCM_LIBS_7Z%" (
-        echo     WARNING: ROCmLibs.7z download failed - gfx803 Tensile libs NOT deployed.
-    ) else (
+    if exist "%ROCM_LIBS_7Z%" (
         %PYEXE% scripts\extract_amd_hip.py "%ROCM_LIBS_7Z%" "%HIP_LOCAL%\bin" library/TensileLibrary.dat library/TensileLibrary_gfx803.co library/Kernels.so-000-gfx803.hsaco library/TensileManifest.txt >nul 2>nul
         if exist "%ROCM_LIBS_7Z%" del /f /q "%ROCM_LIBS_7Z%" >nul 2>nul
-        if exist "%HIP_LOCAL%\bin\library\TensileLibrary.dat" (
-            echo     gfx803 Tensile libs deployed to %HIP_LOCAL%\bin\library
-        ) else (
-            echo     WARNING: ROCmLibs.7z extract failed - gfx803 Tensile libs NOT deployed.
-        )
+    ) else (
+        echo     WARNING: ROCmLibs.7z download failed - gfx803 Tensile libs NOT deployed.
     )
-) else (
-    echo     gfx803 Tensile libs already present
 )
+rem Verify the runtime kernel files (TensileManifest.txt is metadata only).
+set "TENSILE_MISSING="
+for %%F in (TensileLibrary.dat TensileLibrary_gfx803.co Kernels.so-000-gfx803.hsaco) do if not exist "%HIP_LOCAL%\bin\library\%%F" set "TENSILE_MISSING=%%F"
+if defined TENSILE_MISSING (echo     WARNING: gfx803 Tensile install incomplete - missing %TENSILE_MISSING%) else (echo     gfx803 Tensile libs verified in %HIP_LOCAL%\bin\library)
 
 rem ---- TEMPORARY gfx803: hidden-argument width fix for amdhip64.dll ----
 rem Narrows two 8-byte hidden-arg stores to 4 bytes; script verifies offsets/bytes.
