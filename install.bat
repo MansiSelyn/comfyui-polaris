@@ -110,7 +110,6 @@ echo [4/5] ZLUDA runtime download + deploy
 set "DL=%TEMP%\comfyui-polaris"
 if not exist "%DL%" mkdir "%DL%"
 set "ZL_ZIP=%DL%\zluda-3.9.6.zip"
-set "ROCM_LIBS_7Z=%DL%\ROCmLibs.7z"
 
 rem ---- ZLUDA CUDA shims (windows-rocm5, from lshqqytiger/ZLUDA releases) ----
 if not exist "%ZL_ZIP%" (
@@ -183,49 +182,27 @@ if not exist "%HIP_LOCAL%\bin\rocblas.dll" (
     )
 )
 
-rem ---- gfx803 rocBLAS tensile libs (brknsoul ROCmLibs, HIP 5.7.1) ----
-rem The AMD 23.Q4 ROCm SDK provides a HIP-5.7 rocblas.dll but no gfx803 Tensile
-rem kernels. ROCmLibs.7z supplies TensileLibrary.dat + the gfx803 kernel files
-rem that rocblas.dll loads; the archive contains no rocblas.dll itself.
-if not exist "%HIP_LOCAL%\bin\library\TensileLibrary.dat" (
-    if not exist "%ROCM_LIBS_7Z%" (
-        curl.exe --ssl-no-revoke -fLsS -o "%ROCM_LIBS_7Z%" "https://github.com/brknsoul/ROCmLibs/raw/refs/heads/main/ROCmLibs.7z" >nul 2>nul
-        if errorlevel 1 if exist "%ROCM_LIBS_7Z%" del /f /q "%ROCM_LIBS_7Z%" >nul 2>nul
-    )
-    if not exist "%ROCM_LIBS_7Z%" (
-        echo     WARNING: ROCmLibs.7z download failed - gfx803 Tensile libs NOT deployed.
-    ) else (
-        %PYEXE% scripts\extract_amd_hip.py "%ROCM_LIBS_7Z%" "%HIP_LOCAL%\bin" library/TensileLibrary.dat library/TensileLibrary_gfx803.co library/Kernels.so-000-gfx803.hsaco library/TensileManifest.txt >nul 2>nul
-        if exist "%ROCM_LIBS_7Z%" del /f /q "%ROCM_LIBS_7Z%" >nul 2>nul
-        if exist "%HIP_LOCAL%\bin\library\TensileLibrary.dat" (
-            echo     gfx803 Tensile libs deployed to %HIP_LOCAL%\bin\library
-        ) else (
-            echo     WARNING: ROCmLibs.7z extract failed - gfx803 Tensile libs NOT deployed.
-        )
-    )
-) else (
-    echo     gfx803 Tensile libs already present
-)
-
-rem ---- gfx803/gfx900 community rocBLAS pack (advanced-lvl-up, HIP SDK 5.7.1/6.2.4) ----
-rem Matched community rocblas.dll + lazy Tensile kernels for Polaris/Vega.
-rem Overwrites the AMD rocblas.dll and merges its library into hip\bin\library,
-rem which rocblas searches before hip\bin\rocblas\library.
+rem ---- gfx803/gfx900 matched community rocBLAS bundle (advanced-lvl-up, HIP SDK 5.7.1/6.2.4) ----
+rem The AMD 23.Q4 rocblas has no gfx803 kernels. This pack is one matched
+rem rocblas.dll + Tensile library set. Deploy it as a clean bundle into
+rem hip\bin\library, which rocblas searches before hip\bin\rocblas\library.
 set "ALUP_7Z=%DL%\alup-gfx803.7z"
-if not exist "%HIP_LOCAL%\bin\.alup_gfx803" (
+if not exist "%HIP_LOCAL%\bin\.alup_bundle_v2" (
     if not exist "%ALUP_7Z%" (
         curl.exe --ssl-no-revoke -fLsS -o "%ALUP_7Z%" "https://github.com/advanced-lvl-up/Rx470-Vega10-Rx580-gfx803-gfx900-fix-AMD-GPU/releases/download/v1.0.0/rocm.gfx800-gfx900-for.hip.sdk.5.7.1-and-6.2.4.7z" >nul 2>nul
         if errorlevel 1 if exist "%ALUP_7Z%" del /f /q "%ALUP_7Z%" >nul 2>nul
     )
     if exist "%ALUP_7Z%" (
-        echo     Deploying community gfx803 rocBLAS pack...
+        echo     Deploying community gfx803 rocBLAS bundle...
         %PYEXE% scripts\extract_amd_hip.py "%ALUP_7Z%" "%DL%\rocm-alup" >nul 2>nul
         if exist "%DL%\rocm-alup\rocblas.dll" (
-            if not exist "%HIP_LOCAL%\bin\library" mkdir "%HIP_LOCAL%\bin\library"
+            if exist "%HIP_LOCAL%\bin\library" rmdir /s /q "%HIP_LOCAL%\bin\library"
+            if exist "%HIP_LOCAL%\bin\.rocm_libs_rocblas" del /f /q "%HIP_LOCAL%\bin\.rocm_libs_rocblas" >nul 2>nul
+            mkdir "%HIP_LOCAL%\bin\library"
             copy /y "%DL%\rocm-alup\rocblas.dll" "%HIP_LOCAL%\bin\rocblas.dll" >nul
             xcopy /e /y /q "%DL%\rocm-alup\library\*" "%HIP_LOCAL%\bin\library\" >nul
-            echo alup gfx803 rocBLAS> "%HIP_LOCAL%\bin\.alup_gfx803"
-            echo     community gfx803 rocBLAS deployed - rocblas.dll + library overwritten
+            echo alup gfx803 rocBLAS bundle> "%HIP_LOCAL%\bin\.alup_bundle_v2"
+            echo     gfx803 rocBLAS bundle deployed - rocblas.dll + matched library
         ) else (
             echo     WARNING: alup gfx803 pack extract failed - AMD rocblas.dll left in place.
         )
@@ -234,7 +211,7 @@ if not exist "%HIP_LOCAL%\bin\.alup_gfx803" (
         echo     WARNING: alup gfx803 pack download failed - AMD rocblas.dll left in place.
     )
 ) else (
-    echo     community gfx803 rocBLAS pack already deployed
+    echo     gfx803 rocBLAS bundle already deployed
 )
 
 echo.

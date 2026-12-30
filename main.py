@@ -14,6 +14,55 @@ def _relaunch(_venv_dir):
         _sys.exit(_subprocess.call([_target] + _sys.argv))
 
 
+def _patch_hip_host_malloc(_handle):
+    # TEMPORARY gfx803/ZLUDA workaround: HIP 5.7 hipHostMalloc returns OOM (2)
+    # for default/mapped flags (0/2) on Polaris even for 4-byte allocations.
+    # Redirect the export to a stub that rewrites flags to (flags & ~2) | 1
+    # (portable, non-coherent). In-memory only; must run before nvcuda.dll loads.
+    import ctypes
+    import struct
+
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.VirtualAlloc.restype = ctypes.c_void_p
+    k32.VirtualAlloc.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, ctypes.c_uint32]
+    k32.VirtualProtect.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint32, ctypes.POINTER(ctypes.c_uint32)]
+
+    base = _handle
+    u32 = lambda addr: struct.unpack("<I", ctypes.string_at(addr, 4))[0]
+    pe = base + u32(base + 0x3C)
+    exports = base + u32(pe + 136)
+    n_names = u32(exports + 24)
+    funcs = base + u32(exports + 28)
+    names = base + u32(exports + 32)
+    ordinals = base + u32(exports + 36)
+    for i in range(n_names):
+        if ctypes.string_at(base + u32(names + 4 * i)) == b"hipHostMalloc":
+            slot = funcs + 4 * struct.unpack("<H", ctypes.string_at(ordinals + 2 * i, 2))[0]
+            real = base + u32(slot)
+            break
+    else:
+        raise RuntimeError("hipHostMalloc export not found")
+
+    stub = None
+    addr = (base + u32(pe + 80) + 0xFFFF) & ~0xFFFF
+    while addr < base + 0x7FFF0000:
+        stub = k32.VirtualAlloc(addr, 0x1000, 0x3000, 0x40)
+        if stub:
+            break
+        addr += 0x10000
+    if not stub:
+        raise RuntimeError("no executable memory near amdhip64.dll")
+
+    # and r8d, ~2 ; or r8d, 1 ; mov rax, real ; jmp rax
+    code = b"\x41\x83\xe0\xfd\x41\x83\xc8\x01\x48\xb8" + struct.pack("<Q", real) + b"\xff\xe0"
+    ctypes.memmove(stub, code, len(code))
+    old_protect = ctypes.c_uint32()
+    if not k32.VirtualProtect(slot, 4, 0x40, ctypes.byref(old_protect)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    ctypes.memmove(slot, struct.pack("<I", stub - base), 4)
+    k32.VirtualProtect(slot, 4, old_protect.value, ctypes.byref(old_protect))
+
+
 if "--zluda" not in _sys.argv and "--directml" not in _sys.argv:
     try:
         while True:
@@ -39,14 +88,25 @@ if "--zluda" in _sys.argv:
     _os.makedirs(_os.environ["ZLUDA_CACHE_DIR"], exist_ok=True)
     _relaunch(".venv-zluda")
     # Prefer project HIP DLLs over system installs (process-only, no system changes).
+    # Load amdhip64 and install the hipHostMalloc flag hook before rocblas/nvcuda bind it.
     if _os.path.isdir(_hip_bin):
         if hasattr(_os, "add_dll_directory"):
             _os.add_dll_directory(_hip_bin)
         import ctypes as _ctypes
-        for _dll in ("amd_comgr.dll", "amdhip64.dll", "rocblas.dll"):
-            _p = _os.path.join(_hip_bin, _dll)
-            if _os.path.exists(_p):
-                _ctypes.WinDLL(_p)
+        _comgr = _os.path.join(_hip_bin, "amd_comgr.dll")
+        if _os.path.exists(_comgr):
+            _ctypes.WinDLL(_comgr)
+        _hip_dll = _os.path.join(_hip_bin, "amdhip64.dll")
+        if _os.path.exists(_hip_dll):
+            _hip_mod = _ctypes.WinDLL(_hip_dll)
+            try:
+                _patch_hip_host_malloc(_hip_mod._handle)
+                print("[zluda] hipHostMalloc coherent-flags hook active")
+            except Exception as _e:
+                print("[zluda] WARNING: hipHostMalloc hook not installed: {}".format(_e))
+        _rocblas = _os.path.join(_hip_bin, "rocblas.dll")
+        if _os.path.exists(_rocblas):
+            _ctypes.WinDLL(_rocblas)
 elif "--directml" in _sys.argv:
     _relaunch(".venv")
 
