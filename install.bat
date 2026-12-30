@@ -142,15 +142,27 @@ rem ---- ROCm/HIP runtime (local, project-only; no AMD installer) ----
 set "HIP_LOCAL=%ROOT%hip"
 if not exist "%HIP_LOCAL%\bin" mkdir "%HIP_LOCAL%\bin"
 
+rem Migration off the experimental alup rocBLAS bundle: its rocblas.dll cannot load
+rem the monolithic gfx803 Tensile library, so remove it and let the AMD step re-deploy.
+if exist "%HIP_LOCAL%\bin\.alup_bundle_v2" (
+    echo     Removing experimental alup rocBLAS bundle - AMD rocBLAS will be restored...
+    del /f /q "%HIP_LOCAL%\bin\rocblas.dll" >nul 2>nul
+    del /f /q "%HIP_LOCAL%\bin\.alup_bundle_v2" >nul 2>nul
+)
+
 rem ROCm math libs from AMD package (download, extract, delete exe)
 set "AMD_HIP_EXE_URL=https://download.amd.com/developer/eula/rocm-hub/AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe"
 if not exist "%HIP_LOCAL%\bin\rocblas.dll" (
     if not defined AMD_HIP_EXE_URL (
         echo     WARNING: AMD_HIP_EXE_URL not set - cannot download AMD HIP package.
     ) else (
-        echo     Downloading AMD HIP package...
-        curl.exe --ssl-no-revoke -fLsS -o "%DL%\AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe" "%AMD_HIP_EXE_URL%" >nul 2>nul
-        if errorlevel 1 if exist "%DL%\AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe" del /f /q "%DL%\AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe" >nul 2>nul
+        if not exist "%DL%\AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe" (
+            echo     Downloading AMD HIP package...
+            curl.exe --ssl-no-revoke -fLsS -o "%DL%\AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe" "%AMD_HIP_EXE_URL%" >nul 2>nul
+            if errorlevel 1 if exist "%DL%\AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe" del /f /q "%DL%\AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe" >nul 2>nul
+        ) else (
+            echo     Using cached AMD HIP package.
+        )
         if exist "%DL%\AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe" (
             echo     Extracting AMD HIP package...
             %PYEXE% scripts\extract_amd_hip.py "%DL%\AMD-Software-PRO-Edition-23.Q4-Win10-Win11-For-HIP.exe" "%DL%\amd-extracted" "Packages/Apps/ROCmSDKPackages/LibrariesRuntime/ROCm_Libs_RT.msi" "Packages/Drivers/Display/WT6A_INF/AMDOCL/amdhip64.dll" "Packages/Drivers/Display/WT6A_INF/AMDOCL/amd_comgr.dll" >nul 2>nul
@@ -182,36 +194,32 @@ if not exist "%HIP_LOCAL%\bin\rocblas.dll" (
     )
 )
 
-rem ---- gfx803/gfx900 matched community rocBLAS bundle (advanced-lvl-up, HIP SDK 5.7.1/6.2.4) ----
-rem The AMD 23.Q4 rocblas has no gfx803 kernels. This pack is one matched
-rem rocblas.dll + Tensile library set. Deploy it as a clean bundle into
-rem hip\bin\library, which rocblas searches before hip\bin\rocblas\library.
-set "ALUP_7Z=%DL%\alup-gfx803.7z"
-if not exist "%HIP_LOCAL%\bin\.alup_bundle_v2" (
-    if not exist "%ALUP_7Z%" (
-        curl.exe --ssl-no-revoke -fLsS -o "%ALUP_7Z%" "https://github.com/advanced-lvl-up/Rx470-Vega10-Rx580-gfx803-gfx900-fix-AMD-GPU/releases/download/v1.0.0/rocm.gfx800-gfx900-for.hip.sdk.5.7.1-and-6.2.4.7z" >nul 2>nul
-        if errorlevel 1 if exist "%ALUP_7Z%" del /f /q "%ALUP_7Z%" >nul 2>nul
+rem ---- gfx803 rocBLAS Tensile libs (brknsoul ROCmLibs, HIP 5.7.1) ----
+rem The AMD 23.Q4 rocblas ships no gfx803 Tensile kernels. ROCmLibs.7z supplies the
+rem monolithic TensileLibrary.dat + gfx803 code objects loaded from hip\bin\library,
+rem which rocblas searches before hip\bin\rocblas\library.
+set "ROCM_LIBS_7Z=%DL%\ROCmLibs.7z"
+rem The experimental alup pack uses a lazy index that rocBLAS prefers over the
+rem monolithic library; clear that folder before deploying the monolithic set.
+if exist "%HIP_LOCAL%\bin\library\TensileLibrary_lazy_gfx803.dat" rmdir /s /q "%HIP_LOCAL%\bin\library"
+if not exist "%HIP_LOCAL%\bin\library\TensileLibrary.dat" (
+    if not exist "%ROCM_LIBS_7Z%" (
+        curl.exe --ssl-no-revoke -fLsS -o "%ROCM_LIBS_7Z%" "https://github.com/brknsoul/ROCmLibs/raw/refs/heads/main/ROCmLibs.7z" >nul 2>nul
+        if errorlevel 1 if exist "%ROCM_LIBS_7Z%" del /f /q "%ROCM_LIBS_7Z%" >nul 2>nul
     )
-    if exist "%ALUP_7Z%" (
-        echo     Deploying community gfx803 rocBLAS bundle...
-        %PYEXE% scripts\extract_amd_hip.py "%ALUP_7Z%" "%DL%\rocm-alup" >nul 2>nul
-        if exist "%DL%\rocm-alup\rocblas.dll" (
-            if exist "%HIP_LOCAL%\bin\library" rmdir /s /q "%HIP_LOCAL%\bin\library"
-            if exist "%HIP_LOCAL%\bin\.rocm_libs_rocblas" del /f /q "%HIP_LOCAL%\bin\.rocm_libs_rocblas" >nul 2>nul
-            mkdir "%HIP_LOCAL%\bin\library"
-            copy /y "%DL%\rocm-alup\rocblas.dll" "%HIP_LOCAL%\bin\rocblas.dll" >nul
-            xcopy /e /y /q "%DL%\rocm-alup\library\*" "%HIP_LOCAL%\bin\library\" >nul
-            echo alup gfx803 rocBLAS bundle> "%HIP_LOCAL%\bin\.alup_bundle_v2"
-            echo     gfx803 rocBLAS bundle deployed - rocblas.dll + matched library
-        ) else (
-            echo     WARNING: alup gfx803 pack extract failed - AMD rocblas.dll left in place.
-        )
-        if exist "%ALUP_7Z%" del /f /q "%ALUP_7Z%" >nul 2>nul
+    if not exist "%ROCM_LIBS_7Z%" (
+        echo     WARNING: ROCmLibs.7z download failed - gfx803 Tensile libs NOT deployed.
     ) else (
-        echo     WARNING: alup gfx803 pack download failed - AMD rocblas.dll left in place.
+        %PYEXE% scripts\extract_amd_hip.py "%ROCM_LIBS_7Z%" "%HIP_LOCAL%\bin" library/TensileLibrary.dat library/TensileLibrary_gfx803.co library/Kernels.so-000-gfx803.hsaco library/TensileManifest.txt >nul 2>nul
+        if exist "%ROCM_LIBS_7Z%" del /f /q "%ROCM_LIBS_7Z%" >nul 2>nul
+        if exist "%HIP_LOCAL%\bin\library\TensileLibrary.dat" (
+            echo     gfx803 Tensile libs deployed to %HIP_LOCAL%\bin\library
+        ) else (
+            echo     WARNING: ROCmLibs.7z extract failed - gfx803 Tensile libs NOT deployed.
+        )
     )
 ) else (
-    echo     gfx803 rocBLAS bundle already deployed
+    echo     gfx803 Tensile libs already present
 )
 
 rem ---- TEMPORARY gfx803: hidden-argument width fix for amdhip64.dll ----
