@@ -11,7 +11,13 @@ def _relaunch(_venv_dir):
     if _os.path.exists(_target) and _os.path.abspath(_sys.executable).lower() != _os.path.abspath(_target).lower():
         # os.execv routes through the C runtime, which does not quote argv elements
         # on Windows; subprocess quotes properly so spaces in the install path survive.
-        _sys.exit(_subprocess.call([_target] + _sys.argv))
+        # Ctrl+C is delivered to the whole console (child included); don't print the
+        # launcher's own KeyboardInterrupt traceback on a normal shutdown.
+        try:
+            _code = _subprocess.call([_target] + _sys.argv)
+        except KeyboardInterrupt:
+            _code = 0
+        _sys.exit(_code)
 
 
 def _patch_hip_host_malloc(_handle):
