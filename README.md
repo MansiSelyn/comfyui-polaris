@@ -2,11 +2,10 @@
 
 > **This is an experiment.** This fork exists to see what agentic AI can do: it
 > was produced entirely by an AI coding agent working against a goal, not by a
-> human team. Expect rough edges, and treat it as a proof of concept rather than
-> a polished product.
+> human team.
 
 ComfyUI Polaris is a modified copy of [ComfyUI](https://github.com/comfyanonymous/ComfyUI)
-(upstream commit `7fe8a613`) made to run on **AMD Polaris** graphics cards
+(upstream commit `7fe8a613`) made to run on **AMD Polaris** (gfx803) graphics cards
 (RX 4xx / 5xx series, e.g. an RX 570) under Windows. Those GPUs are old enough
 that the normal AMD tooling dropped support for them, so stock ComfyUI cannot
 use them for GPU-accelerated image generation.
@@ -77,7 +76,14 @@ Put your models in `models\checkpoints` (Stable Diffusion checkpoints) and
 python main.py --directml
 ```
 
-or, for the ZLUDA backend (for now, image generation needs these flags):
+or, for the ZLUDA backend:
+
+```powershell
+python main.py --zluda
+```
+
+This default configuration is the one verified end-to-end on an RX 570. If you
+run into problems, you can try the slower but more compatible mode:
 
 ```powershell
 python main.py --zluda --cpu-vae --disable-async-offload --disable-pinned-memory
@@ -86,30 +92,18 @@ python main.py --zluda --cpu-vae --disable-async-offload --disable-pinned-memory
 Then open the URL printed in the console (usually http://127.0.0.1:8188) in your
 browser and build a workflow.
 
-Notes for typical usage:
+Tips:
 
-- If the VAE errors with an out-of-memory message, add `--cpu-vae`: it moves the
-  image encode/decode step to the CPU (sampling still runs on the GPU), which
-  avoids a graphics-memory bug on Polaris.
+- The first generation takes much longer than later ones - this is normal.
 - If you run out of graphics memory, add `--lowvram`.
-- Pass `--disable-api-nodes` if you don't use the built-in cloud API nodes; it
-  skips loading them, so startup is faster.
-- SD 1.5-class models work well. Some very new model families require NVIDIA-only
-  libraries and will show a clear error instead of working.
+- Pass `--disable-api-nodes` for a faster startup if you don't use the cloud API nodes.
+- SD 1.5-class models work best; some very new model families may not work.
 
 ## What works and what doesn't
 
-Verified on an 8 GB RX 570:
+Known rough edges:
 
-- DirectML: stable diffusion 1.5, 512x512 images, GPU sampling with `--cpu-vae`.
-- ZLUDA: for now, image generation is only possible with `--cpu-vae --disable-async-offload --disable-pinned-memory` (gfx803 workaround).
-
-Known rough edges (the experiment in action):
-
-- Not every model type is supported - anything needing NVIDIA-only kernel
-  libraries (fp8/fp4 quantized models, some newer VAEs) errors out clearly.
-- Don't let `pip` upgrade `torch` yourself; it can break the pinned versions.
-  Re-run `install.bat` to restore them.
+- Some newer model families may not work; SD 1.5-class models are the tested target.
 
 ## Project layout
 
