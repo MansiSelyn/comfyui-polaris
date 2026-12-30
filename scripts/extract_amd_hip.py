@@ -130,9 +130,19 @@ def read_streams(r):
             raise ValueError("unexpected streams tag 0x%02x" % tag)
 
     if sub_counts and len(sub_sizes) == sum(sub_counts) - len(sub_counts):
+        # The last substream size of each folder is omitted in the header; derive
+        # it from that folder's final coder output unpack size. unpack_sizes is in
+        # coder-output order across folders, and a folder's final output is its
+        # last coder output (intermediate bound outputs share the same byte size).
+        folder_out_sizes = []
+        out_pos = 0
+        for coders, _bind, _packed in folders:
+            n_outs = sum(c[3] for c in coders)
+            folder_out_sizes.append(unpack_sizes[out_pos + n_outs - 1])
+            out_pos += n_outs
         pos = 0
         for fi, count in enumerate(sub_counts):
-            folder_out = sum(c[3] for c in folders[fi][0])
+            folder_out = folder_out_sizes[fi]
             sub_sizes.insert(pos + count - 1, folder_out - sum(sub_sizes[pos:pos + count - 1]))
             pos += count
     return {
@@ -176,6 +186,11 @@ def decode_coder(cid, props, data, out_size):
 
 def decode_folder(streams, f, fi):
     coders, bind, packed = streams["folders"][fi]
+    # unpack_sizes is flat in coder-output order across all folders; out_base is
+    # folder-local, so add this folder's output offset.
+    out_offset = 0
+    for j in range(fi):
+        out_offset += sum(c[3] for c in streams["folders"][j][0])
     total_out = sum(c[3] for c in coders)
     out_base = []
     n = 0
@@ -221,7 +236,7 @@ def decode_folder(streams, f, fi):
                     parts.append(pack_data[ref])
             results[out_base[ci]] = decode_coder(
                 coders[ci][0], coders[ci][1], parts[0],
-                streams["unpack_sizes"][out_base[ci]])
+                streams["unpack_sizes"][out_offset + out_base[ci]])
             pending.remove(ci)
             progress = True
         if not progress:

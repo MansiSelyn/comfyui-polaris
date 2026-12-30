@@ -207,6 +207,36 @@ if not exist "%HIP_LOCAL%\bin\library\TensileLibrary.dat" (
     echo     gfx803 Tensile libs already present
 )
 
+rem ---- gfx803/gfx900 community rocBLAS pack (advanced-lvl-up, HIP SDK 5.7.1/6.2.4) ----
+rem Matched community rocblas.dll + lazy Tensile kernels for Polaris/Vega.
+rem Overwrites the AMD rocblas.dll and merges its library into hip\bin\library,
+rem which rocblas searches before hip\bin\rocblas\library.
+set "ALUP_7Z=%DL%\alup-gfx803.7z"
+if not exist "%HIP_LOCAL%\bin\.alup_gfx803" (
+    if not exist "%ALUP_7Z%" (
+        curl.exe --ssl-no-revoke -fLsS -o "%ALUP_7Z%" "https://github.com/advanced-lvl-up/Rx470-Vega10-Rx580-gfx803-gfx900-fix-AMD-GPU/releases/download/v1.0.0/rocm.gfx800-gfx900-for.hip.sdk.5.7.1-and-6.2.4.7z" >nul 2>nul
+        if errorlevel 1 if exist "%ALUP_7Z%" del /f /q "%ALUP_7Z%" >nul 2>nul
+    )
+    if exist "%ALUP_7Z%" (
+        echo     Deploying community gfx803 rocBLAS pack...
+        %PYEXE% scripts\extract_amd_hip.py "%ALUP_7Z%" "%DL%\rocm-alup" >nul 2>nul
+        if exist "%DL%\rocm-alup\rocblas.dll" (
+            if not exist "%HIP_LOCAL%\bin\library" mkdir "%HIP_LOCAL%\bin\library"
+            copy /y "%DL%\rocm-alup\rocblas.dll" "%HIP_LOCAL%\bin\rocblas.dll" >nul
+            xcopy /e /y /q "%DL%\rocm-alup\library\*" "%HIP_LOCAL%\bin\library\" >nul
+            echo alup gfx803 rocBLAS> "%HIP_LOCAL%\bin\.alup_gfx803"
+            echo     community gfx803 rocBLAS deployed - rocblas.dll + library overwritten
+        ) else (
+            echo     WARNING: alup gfx803 pack extract failed - AMD rocblas.dll left in place.
+        )
+        if exist "%ALUP_7Z%" del /f /q "%ALUP_7Z%" >nul 2>nul
+    ) else (
+        echo     WARNING: alup gfx803 pack download failed - AMD rocblas.dll left in place.
+    )
+) else (
+    echo     community gfx803 rocBLAS pack already deployed
+)
+
 echo.
 
 echo [5/5] Precompiling bytecode
