@@ -106,6 +106,13 @@ if errorlevel 1 ( echo ERROR: ZLUDA dependencies failed to install. & exit /b 1 
 if errorlevel 1 ( echo ERROR: Security patch failed for .venv-zluda & exit /b 1 )
 echo.
 
+echo ComfyUI-Manager (.venv-zluda)
+call :extract MANAGER "%TEMP%\req-manager.txt"
+if not errorlevel 1 (
+    ".venv-zluda\Scripts\python.exe" -m pip install --prefer-binary -r "%TEMP%\req-manager.txt"
+)
+echo.
+
 echo [4/5] ZLUDA runtime download + deploy
 set "DL=%TEMP%\comfyui-polaris"
 if not exist "%DL%" mkdir "%DL%"

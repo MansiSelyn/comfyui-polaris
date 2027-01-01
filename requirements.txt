@@ -8,7 +8,7 @@
 #
 #   DIRECTML - installs into .venv       (primary Polaris backend)
 #   ZLUDA    - installs into .venv-zluda (optional backend)
-#   MANAGER  - installs into .venv       (ComfyUI-Manager)
+#   MANAGER  - installs into both venvs  (ComfyUI-Manager)
 #
 # Each section keeps its own full list so it works as a standalone file too.
 # Needs Python 3.10-3.12 (numpy 2.1.1 needs 3.10+, torch-directml no 3.13+).

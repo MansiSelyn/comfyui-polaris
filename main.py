@@ -227,8 +227,8 @@ if __name__ == "__main__":
 
 
 def handle_comfyui_manager_unavailable():
-    msg = ("\n\nTo use the `--enable-manager` feature, the `comfyui-manager` package must be installed first.\n"
-           "Run install.bat (it installs the MANAGER section of requirements.txt into .venv).\n")
+    msg = ("\n\nComfyUI-Manager is enabled by default, but the `comfyui-manager` package is not installed in this environment.\n"
+           "Re-run install.bat (it installs the MANAGER section into both .venv and .venv-zluda).\n")
     logging.warning(msg)
     args.enable_manager = False
 
