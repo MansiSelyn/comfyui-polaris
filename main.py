@@ -80,6 +80,15 @@ if "--zluda" not in _sys.argv and "--directml" not in _sys.argv:
     except EOFError:
         pass
 
+# The web UI reveals the Manager panel only when the literal --enable-manager
+# token is present in the launch argv (the frontend reads sys.argv via
+# /system_stats), even though the option already defaults to enabled in
+# comfy.cli_args. Add it unless Manager was explicitly disabled, so a plain
+# `python main.py --zluda` (or --directml) shows the Manager UI. This runs
+# before the venv relaunch so the child process inherits the token.
+if "--no-enable-manager" not in _sys.argv and "--enable-manager" not in _sys.argv:
+    _sys.argv.append("--enable-manager")
+
 if "--zluda" in _sys.argv:
     # The local hip\ runtime installed by install.bat wins; a stale system HIP_PATH
     # (e.g. a newer HIP SDK) is only a fallback when the local runtime is missing.
